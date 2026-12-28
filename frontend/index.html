@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MQ Framework • Multi-Document QA & Text Analytics</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" defer></script>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Floating Glass Navigation Header -->
+    <header class="top-nav">
+      <button type="button" class="brand" id="brandHomeBtn" title="Go to Home">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+            <defs>
+              <linearGradient id="navLogoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#4f46e5"/>
+                <stop offset="55%" stop-color="#2563eb"/>
+                <stop offset="100%" stop-color="#0ea5e9"/>
+              </linearGradient>
+            </defs>
+            <path d="M6.5 8 14 14M21.5 8 14 14M6.5 20 14 14M21.5 20 14 14M14 4.5 14 14M14 23.5 14 14" stroke="url(#navLogoGrad)" stroke-width="1.9" stroke-linecap="round"/>
+            <circle cx="14" cy="14" r="3.4" fill="url(#navLogoGrad)"/>
+            <circle cx="6.5" cy="8" r="2.5" fill="#4f46e5"/>
+            <circle cx="21.5" cy="8" r="2.5" fill="#0ea5e9"/>
+            <circle cx="6.5" cy="20" r="2.5" fill="#6366f1"/>
+            <circle cx="21.5" cy="20" r="2.5" fill="#06b6d4"/>
+            <circle cx="14" cy="4.5" r="2.1" fill="#3b82f6"/>
+            <circle cx="14" cy="23.5" r="2.1" fill="#4f46e5"/>
+          </svg>
+        </span>
+        <span class="brand-copy">
+          <span class="brand-name">MQ Framework</span>
+          <span class="brand-tag">Multi-Document QA & Text Analytics</span>
+        </span>
+      </button>
+
+      <nav class="nav-pills" role="tablist" aria-label="Workspace sections">
+        <button class="nav-pill active" data-tab="home" role="tab" aria-selected="true" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10.5 9-7.5 9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
+          <span>Home</span>
+        </button>
+        <button class="nav-pill" data-tab="qa" role="tab" aria-selected="false" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span>Q&A</span>
+        </button>
+        <button class="nav-pill" data-tab="matrix" role="tab" aria-selected="false" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>Matrix</span>
+        </button>
+        <button class="nav-pill" data-tab="conflicts" role="tab" aria-selected="false" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+          <span>Conflicts</span>
+        </button>
+        <button class="nav-pill" data-tab="graph" role="tab" aria-selected="false" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
+          <span>Graph</span>
+        </button>
+        <button class="nav-pill" data-tab="analytics" role="tab" aria-selected="false" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg>
+          <span>Analytics</span>
+        </button>
+        <button class="nav-pill" data-tab="eval" role="tab" aria-selected="false" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg>
+          <span>Evaluation</span>
+        </button>
+        <button class="nav-pill" data-tab="quiz" role="tab" aria-selected="false" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span>Quiz</span>
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <button type="button" class="live-pill offline" id="modeToggleBtn" title="Click to toggle FastAPI Live / Demo Mode">
+          <span class="status-dot" id="modeBadgeDot"></span>
+          <span id="modeBadgeText">Checking...</span>
+        </button>
+
+        <button type="button" class="theme-switch" id="themeToggleBtn" title="Toggle Light / Dark Theme" aria-label="Toggle theme">
+          <span class="theme-opt sun" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-14.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-15.66 6.34-1.41 1.41m14.14-14.14-1.41 1.41"/></svg>
+          </span>
+          <span class="theme-opt moon" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </span>
+        </button>
+
+        <div class="profile-wrap">
+          <button type="button" class="profile-chip" id="profileBtn" aria-expanded="false" aria-haspopup="menu">
+            <span class="profile-greeting">
+              <small>Welcome,</small>
+              <strong id="profileName">Guest</strong>
+            </span>
+            <span class="avatar-circle" id="profileAvatar">MQ</span>
+          </button>
+
+          <div class="profile-menu" id="profileMenu" role="menu">
+            <div class="profile-menu-head">
+              <div class="pm-name" id="profileMenuName">Guest User</div>
+              <div class="pm-email" id="profileMenuEmail">Not signed in</div>
+            </div>
+            <button type="button" class="pm-item" id="logoutBtn" role="menuitem">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
+              <span id="logoutBtnLabel">Sign In</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Tab Panels -->
+    <main class="main-container">
+      <!-- ================= TAB 1: HOME BENTO DASHBOARD ================= -->
+      <section class="tab-panel active" id="tab-home">
+        <!-- Hero Welcome Banner (3D Book + Neural Brain from assets/hero-banner.png) -->
+        <div class="hero-banner">
+          <div class="hero-inner">
+            <h1>Welcome back! <span class="hero-accent">Ready to analyze your papers?</span></h1>
+            <p>Ask multi-document questions or explore insights across your research corpus</p>
+
+            <form class="hero-search-bar" id="heroAskForm">
+              <svg class="hero-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input id="heroAskInput" type="text" placeholder="Ask anything across your 3 uploaded research PDFs..." autocomplete="off" />
+              <button type="button" class="mic-btn" id="heroMicBtn" title="Speak your question" aria-label="Voice input">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
+              </button>
+              <button type="submit" class="hero-ask-btn">
+                <span>Ask AI</span>
+                <span aria-hidden="true">→</span>
+              </button>
+            </form>
+
+            <div class="hero-chips">
+              <button type="button" class="hero-chip chip-purple" data-action="summarize">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/></svg>
+                <span>Summarize All</span>
+              </button>
+              <button type="button" class="hero-chip chip-rose" data-action="conflicts">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+                <span>Find Conflicts</span>
+              </button>
+              <button type="button" class="hero-chip chip-teal" data-action="gaps">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                <span>Suggest Gaps</span>
+              </button>
+              <button type="button" class="hero-chip chip-slate" data-action="eval">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16M7 16V9m5 7V5m5 11v-6"/></svg>
+                <span>Run Evaluation</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3-Column Bento Grid -->
+        <div class="bento-grid">
+          <!-- Column 1 (tall): Upload & Index Corpus -->
+          <div class="bento-card bento-upload">
+            <div class="card-head">
+              <div class="card-title-row">
+                <span class="card-icon icon-purple" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/></svg>
+                </span>
+                <div>
+                  <h3>Upload & Index Corpus</h3>
+                  <div class="card-sub">
+                    <span>Document Repository</span>
+                    <span class="soft-pill" id="homeFileCount">3 files</span>
+                  </div>
+                </div>
+              </div>
+              <div class="mini-card-actions">
+                <button type="button" class="link-btn" id="restoreSampleBtn">Samples</button>
+                <button type="button" class="link-btn danger" id="clearDocsBtn">Clear</button>
+              </div>
+            </div>
+
+            <label class="drop-zone" id="dropZone" for="fileInput">
+              <input type="file" id="fileInput" multiple accept=".pdf,.docx,.txt" hidden />
+              <span class="drop-icon" aria-hidden="true">
+                <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9.5 14.5 2.5-2.5 2.5 2.5"/></svg>
+              </span>
+              <span class="drop-text">Drop research files here or <strong>browse</strong></span>
+              <span class="drop-hint">PDF, DOCX, TXT supported</span>
+            </label>
+
+            <ul class="file-list" id="fileList"></ul>
+
+            <div class="index-status" id="indexStatus">Checking backend connection...</div>
+
+            <button type="button" class="btn-gradient-full" id="indexBtn">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+              <span>Process & Index</span>
+            </button>
+          </div>
+
+          <!-- Column 2, Row 1: Verification & Conflicts -->
+          <div class="bento-card bento-verify">
+            <div class="card-head">
+              <div class="card-title-row">
+                <span class="card-icon icon-emerald" aria-hidden="true">
+                  <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z"/></svg>
+                </span>
+                <div>
+                  <h3>Verification & Conflicts</h3>
+                  <div class="card-sub">NLI Claims Check</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="verify-row">
+              <div class="ring-stat">
+                <div class="donut-ring ring-emerald" style="--pct: 94;" aria-hidden="true">
+                  <span class="donut-hole"></span>
+                </div>
+                <div>
+                  <div class="ring-title">94% NLI Verified</div>
+                  <div class="ring-sub">High Consistency</div>
+                </div>
+              </div>
+
+              <button type="button" class="conflict-callout" id="homeConflictInspectBtn">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+                <span>
+                  <strong>2 Conflicts Detected</strong>
+                  <small>Inspect →</small>
+                </span>
+              </button>
+            </div>
+
+            <p class="verify-note">
+              Found claim contradictions regarding retrieval latency and context-length recall between indexed papers.
+            </p>
+          </div>
+
+          <!-- Column 3, Row 1: Analytics Snapshot -->
+          <div class="bento-card bento-analytics-snap">
+            <div class="card-head">
+              <div class="card-title-row">
+                <span class="card-icon icon-blue" aria-hidden="true">
+                  <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="M4 19h16v2H4zM5 13h3v5H5zm5.5-8h3v13h-3zM16 9h3v9h-3z"/></svg>
+                </span>
+                <div>
+                  <h3>Analytics Snapshot</h3>
+                  <div class="card-sub">Text Analytics • TF-IDF & Clusters</div>
+                </div>
+              </div>
+              <button type="button" class="link-btn" data-jump-tab="analytics">Open →</button>
+            </div>
+
+            <div class="snap-split">
+              <div class="tfidf-mini" id="homeTfidfBars"></div>
+
+              <div class="cluster-mini">
+                <div class="cluster-title">K-Means Clusters</div>
+                <div class="cluster-box">
+                  <svg id="homeClusterSvg" viewBox="0 0 130 82" class="cluster-svg" aria-label="K-Means cluster preview">
+                    <circle cx="30" cy="52" r="24" fill="rgba(99,102,241,0.18)"/>
+                    <circle cx="96" cy="28" r="21" fill="rgba(245,158,11,0.18)"/>
+                    <circle cx="72" cy="60" r="19" fill="rgba(16,185,129,0.18)"/>
+                    <circle cx="22" cy="52" r="4" fill="#4f46e5"/><circle cx="31" cy="43" r="3.5" fill="#4f46e5"/>
+                    <circle cx="20" cy="63" r="3.2" fill="#4f46e5"/><circle cx="37" cy="57" r="4" fill="#4f46e5"/>
+                    <circle cx="28" cy="36" r="3" fill="#4f46e5"/><circle cx="42" cy="48" r="3" fill="#6366f1"/>
+                    <circle cx="88" cy="24" r="3.8" fill="#f59e0b"/><circle cx="98" cy="18" r="3.4" fill="#f59e0b"/>
+                    <circle cx="105" cy="29" r="3.5" fill="#fb923c"/><circle cx="95" cy="36" r="3.8" fill="#f43f5e"/>
+                    <circle cx="109" cy="21" r="3" fill="#f59e0b"/><circle cx="84" cy="33" r="2.8" fill="#fb923c"/>
+                    <circle cx="64" cy="64" r="3.8" fill="#10b981"/><circle cx="76" cy="67" r="3.4" fill="#10b981"/>
+                    <circle cx="58" cy="55" r="3.2" fill="#14b8a6"/><circle cx="72" cy="52" r="3.5" fill="#10b981"/>
+                    <circle cx="84" cy="58" r="3" fill="#14b8a6"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Column 2, Row 2: AI Research Gaps -->
+          <div class="bento-card bento-gaps" id="homeGapsCard">
+            <div class="card-head">
+              <div class="card-title-row">
+                <span class="card-icon icon-violet" aria-hidden="true">
+                  <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z"/></svg>
+                </span>
+                <div>
+                  <h3>AI Research Gaps</h3>
+                  <div class="card-sub">Suggested Research Gaps • 3 Identified</div>
+                </div>
+              </div>
+              <button type="button" class="link-btn" data-jump-tab="graph">Graph →</button>
+            </div>
+            <ul class="gap-list" id="homeGapList"></ul>
+          </div>
+
+          <!-- Column 3, Row 2: System Evaluation -->
+          <div class="bento-card bento-eval">
+            <div class="card-head">
+              <div class="card-title-row">
+                <span class="card-icon icon-amber" aria-hidden="true">
+                  <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94A5.01 5.01 0 0 0 11 15.9V19H7v2h10v-2h-4v-3.1a5.01 5.01 0 0 0 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/></svg>
+                </span>
+                <div>
+                  <h3>System Evaluation</h3>
+                  <div class="card-sub">Performance Metrics</div>
+                </div>
+              </div>
+              <button type="button" class="link-btn" data-jump-tab="eval">Details →</button>
+            </div>
+
+            <div class="eval-mini-grid">
+              <div class="eval-mini-tile">
+                <div class="donut-ring sm ring-emerald" style="--pct: 91;"><span class="donut-hole"></span></div>
+                <div class="eval-mini-info">
+                  <div class="eval-mini-top"><span>Recall@5</span><strong>91%</strong></div>
+                  <small class="trend-up">↗ target > 85%</small>
+                </div>
+              </div>
+
+              <div class="eval-mini-tile">
+                <span class="eval-icon-badge" aria-hidden="true">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 6-6 4 4 8-8"/><path d="M16 7h5v5"/></svg>
+                </span>
+                <div class="eval-mini-info">
+                  <div class="eval-mini-top"><span>MRR</span><strong>0.85</strong></div>
+                  <small>Mean Reciprocal Rank</small>
+                </div>
+              </div>
+
+              <div class="eval-mini-tile">
+                <div class="donut-ring sm ring-emerald" style="--pct: 88;"><span class="donut-hole"></span></div>
+                <div class="eval-mini-info">
+                  <div class="eval-mini-top"><span>F1 Score</span><strong>0.88</strong></div>
+                  <small>Answer Accuracy</small>
+                </div>
+              </div>
+
+              <div class="eval-mini-tile" id="homeLatencyCard">
+                <span class="eval-icon-badge" aria-hidden="true">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                </span>
+                <div class="eval-mini-info">
+                  <div class="eval-mini-top"><span>Latency</span><strong id="homeLatencyVal">1.4s</strong></div>
+                  <small id="homeLatencySub">Avg Response Time</small>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 2: MULTI-DOC Q&A + EVIDENCE VIEWER ================= -->
+      <section class="tab-panel" id="tab-qa">
+        <div class="qa-split">
+          <div class="bento-card qa-chat-card">
+            <div class="panel-header">
+              <div>
+                <h2>Multi-Document Q&A</h2>
+                <p class="panel-sub">Grounded answers with page-level citations & abstention guardrails</p>
+              </div>
+              <div class="panel-header-actions">
+                <button type="button" class="btn-soft" id="toggleSettingsBtn">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+                  <span>Settings</span>
+                </button>
+                <button type="button" class="btn-soft" id="clearChatBtn">Clear Chat</button>
+              </div>
+            </div>
+
+            <div class="settings-drawer" id="settingsDrawer">
+              <div class="slider-item">
+                <div class="slider-head"><span>Chunk Size (words)</span><strong id="chunkSizeVal">250</strong></div>
+                <input type="range" id="chunkSize" min="100" max="500" step="25" value="250" />
+              </div>
+              <div class="slider-item">
+                <div class="slider-head"><span>Overlap (words)</span><strong id="overlapVal">50</strong></div>
+                <input type="range" id="overlap" min="0" max="150" step="10" value="50" />
+              </div>
+              <div class="slider-item">
+                <div class="slider-head"><span>Top-K Passages</span><strong id="topKVal">5</strong></div>
+                <input type="range" id="topK" min="1" max="10" step="1" value="5" />
+              </div>
+              <button type="button" class="link-btn" id="resetRetrievalBtn">Reset</button>
+            </div>
+
+            <div class="sample-chips" id="qaQuickChips">
+              <button type="button" class="q-chip" data-q="How does RAG reduce factual hallucinations?">RAG & Hallucinations</button>
+              <button type="button" class="q-chip" data-q="Compare RAG and DPR architectures.">Compare RAG vs DPR</button>
+              <button type="button" class="q-chip" data-q="Explain the lost in the middle problem in long context models.">Lost in the Middle</button>
+              <button type="button" class="q-chip warn" data-q="What is the weather forecast tomorrow?">Test Abstention</button>
+            </div>
+
+            <div class="chat-messages" id="chatMessages"></div>
+
+            <form class="chat-input-bar" id="questionForm">
+              <input type="text" id="questionInput" placeholder="Ask a question across your uploaded documents..." autocomplete="off" />
+              <button type="button" class="mic-btn" id="qaMicBtn" title="Speak your question" aria-label="Voice input">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
+              </button>
+              <button type="submit" class="btn-primary-sm" id="askBtn">
+                <span>Ask</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
+              </button>
+            </form>
+          </div>
+
+          <aside class="bento-card pdf-viewer-card">
+            <div class="panel-header compact">
+              <div>
+                <h3>Evidence Preview</h3>
+                <p class="panel-sub" id="viewerDocName">Select a citation card</p>
+              </div>
+              <span class="soft-pill" id="viewerPageBadge">Page —</span>
+            </div>
+
+            <div class="viewer-paper">
+              <div class="viewer-status-row">
+                <span class="nli-badge ok" id="viewerNliBadge">Ready to Verify</span>
+                <span class="viewer-meta" id="viewerMetaText">Click any citation card</span>
+              </div>
+              <div class="viewer-highlight-box" id="viewerSnippet">
+                Click on a citation card in any Q&A answer to inspect its matched passage and page reference right here. (Full interactive PDF.js page rendering & bounding-box highlight connects in Phase 2.)
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ================= TAB 3: COMPARISON MATRIX ================= -->
+      <section class="tab-panel" id="tab-matrix">
+        <div class="bento-card">
+          <div class="panel-header">
+            <div>
+              <h2>Smart Research Comparison Matrix</h2>
+              <p class="panel-sub">Automatic paper comparison across Methodology, Dataset, Model, Results & Limitations</p>
+            </div>
+            <div class="panel-header-actions">
+              <button type="button" class="btn-soft" id="exportMatrixCsvBtn">Export CSV</button>
+            </div>
+          </div>
+          <div class="preview-note" id="matrixBanner">
+            Showing sample academic preview for 3 benchmark papers. Live LLM matrix extraction connects in Phase 4.
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Paper</th>
+                  <th>Methodology</th>
+                  <th>Dataset</th>
+                  <th>Model</th>
+                  <th>Key Results</th>
+                  <th>Limitations</th>
+                </tr>
+              </thead>
+              <tbody id="matrixTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 4: CONFLICT DETECTION ================= -->
+      <section class="tab-panel" id="tab-conflicts">
+        <div class="bento-card">
+          <div class="panel-header">
+            <div>
+              <h2>Cross-Paper Conflict Detection</h2>
+              <p class="panel-sub">Identify contradicting claims & differing experimental outcomes across papers</p>
+            </div>
+            <div class="panel-header-actions">
+              <span class="soft-pill rose" id="conflictCountBadge">2 conflicts</span>
+              <select id="conflictFilterSelect" class="select-input">
+                <option value="all">All Severities</option>
+                <option value="high">High Conflict</option>
+                <option value="partial">Partial Conflict</option>
+              </select>
+            </div>
+          </div>
+          <div class="conflict-grid" id="conflictsList"></div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 5: EVIDENCE GRAPH & GAPS ================= -->
+      <section class="tab-panel" id="tab-graph">
+        <div class="graph-layout">
+          <div class="bento-card graph-canvas-card">
+            <div class="panel-header compact">
+              <div>
+                <h2>Research Evidence Graph</h2>
+                <p class="panel-sub">Click any node to inspect papers, methods, datasets & claim relationships</p>
+              </div>
+              <div class="graph-filters" id="graphFilterBtns">
+                <button type="button" class="g-filter active" data-type="all">All</button>
+                <button type="button" class="g-filter" data-type="paper">Papers</button>
+                <button type="button" class="g-filter" data-type="method">Methods</button>
+                <button type="button" class="g-filter" data-type="dataset">Datasets</button>
+                <button type="button" class="g-filter" data-type="claim">Claims</button>
+              </div>
+            </div>
+            <div class="graph-stage">
+              <svg id="graphSvg" viewBox="0 0 760 400" class="graph-svg" aria-label="Interactive Research Evidence Graph"></svg>
+              <div class="graph-legend">
+                <span><i style="background:#5b5bf0"></i>Paper</span>
+                <span><i style="background:#0d9488"></i>Method</span>
+                <span><i style="background:#d97706"></i>Dataset</span>
+                <span><i style="background:#10b981"></i>Supports</span>
+                <span><i style="background:#ef4444"></i>Contradicts</span>
+              </div>
+            </div>
+          </div>
+
+          <aside class="graph-side">
+            <div class="bento-card">
+              <div class="card-head compact">
+                <h3 id="nodeInspectorTitle">Select a Node</h3>
+                <span class="soft-pill" id="nodeInspectorType">Graph</span>
+              </div>
+              <p class="panel-sub" id="nodeInspectorMeta">Click any circle in the graph to inspect metadata and supporting/contradicting links.</p>
+              <ul class="inspector-links" id="nodeInspectorLinks"></ul>
+            </div>
+
+            <div class="bento-card">
+              <div class="card-head compact">
+                <h3>AI Research Gap Finder</h3>
+              </div>
+              <ul class="gap-list" id="graphGapList"></ul>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- ================= TAB 6: ANALYTICS DASHBOARD ================= -->
+      <section class="tab-panel" id="tab-analytics">
+        <div class="kpi-row">
+          <div class="bento-card kpi-card"><span>Indexed Papers</span><strong id="kpiDocs">3</strong></div>
+          <div class="bento-card kpi-card"><span>Total Words</span><strong id="kpiWords">18,420</strong></div>
+          <div class="bento-card kpi-card"><span>Total Chunks</span><strong id="kpiChunks">86</strong></div>
+          <div class="bento-card kpi-card"><span>Avg Grade Level (FK)</span><strong id="kpiReadability">12.4</strong></div>
+        </div>
+
+        <div class="bento-card">
+          <div class="panel-header">
+            <div>
+              <h2>Executive Summary & Analytics Controls</h2>
+              <p class="panel-sub">Sample corpus visualizations (live scikit-learn TF-IDF / K-Means backend connects in Phase 3)</p>
+            </div>
+            <div class="panel-header-actions">
+              <select id="summaryDocSelect" class="select-input"></select>
+              <select id="summaryLen" class="select-input">
+                <option value="short">Short</option>
+                <option value="medium" selected>Medium</option>
+                <option value="detailed">Detailed</option>
+              </select>
+              <button type="button" class="btn-soft" id="copySummaryBtn">Copy</button>
+              <button type="button" class="btn-soft" id="runAnalyticsBtn">Refresh</button>
+              <button type="button" class="btn-primary-sm" id="exportAnalyticsBtn">Export JSON</button>
+            </div>
+          </div>
+
+          <p class="summary-box" id="summaryText"></p>
+
+          <div class="analytics-controls">
+            <label>Top N Terms: <strong id="topNVal">8</strong>
+              <input type="range" id="topN" min="4" max="12" value="8" />
+            </label>
+            <label>Topic Clusters:
+              <select id="topicCount" class="select-input">
+                <option value="auto" selected>Auto (BERTopic)</option>
+                <option value="3">K-Means (k=3)</option>
+                <option value="4">K-Means (k=4)</option>
+                <option value="5">K-Means (k=5)</option>
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div class="charts-grid">
+          <div class="bento-card chart-card"><h3>Top TF-IDF Keyphrases</h3><div id="keywordChart" class="chart-box"></div></div>
+          <div class="bento-card chart-card"><h3 id="topicChartTitle">Topic Clusters</h3><div id="topicChart" class="chart-box"></div></div>
+          <div class="bento-card chart-card"><h3>Named Entities</h3><div id="nerChart" class="chart-box"></div></div>
+          <div class="bento-card chart-card"><h3>Tone & Sentiment Distribution</h3><div id="sentimentChart" class="chart-box"></div></div>
+        </div>
+
+        <div class="bento-card">
+          <h3>Document Readability Statistics</h3>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>Document</th><th>Pages</th><th>Words</th><th>Avg Sentence</th><th>Flesch Ease</th><th>FK Grade</th></tr>
+              </thead>
+              <tbody id="statsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 7: PERFORMANCE EVALUATION ================= -->
+      <section class="tab-panel" id="tab-eval">
+        <div class="kpi-row">
+          <div class="bento-card kpi-card"><span>Live Avg Latency</span><strong id="evalLatency">1.4s</strong></div>
+          <div class="bento-card kpi-card"><span>Queries Logged</span><strong id="evalTotalQueries">0</strong></div>
+          <div class="bento-card kpi-card"><span>Abstention Rate</span><strong id="evalAbstainRate">0%</strong></div>
+          <div class="bento-card kpi-card"><span>Avg Confidence</span><strong id="evalAvgConf">—</strong></div>
+        </div>
+
+        <div class="bento-card chart-card">
+          <div class="panel-header compact">
+            <div>
+              <h2>Benchmark Metrics Comparison (Preview)</h2>
+              <p class="panel-sub">Precision, Recall, F1-Score, Recall@5, MRR & Citation Accuracy</p>
+            </div>
+          </div>
+          <div id="evalMetricsChart" class="chart-box tall"></div>
+        </div>
+
+        <div class="bento-card">
+          <div class="panel-header">
+            <div>
+              <h2>Saved Query History <span class="soft-pill" id="historyCountBadge">0</span></h2>
+              <p class="panel-sub">Re-run, search, or export past Q&A queries and response scores</p>
+            </div>
+            <div class="panel-header-actions">
+              <input type="text" id="historySearch" class="select-input search" placeholder="Search history..." />
+              <button type="button" class="btn-soft" id="exportHistoryBtn">Export JSON</button>
+              <button type="button" class="btn-soft danger" id="clearHistoryBtn">Clear</button>
+            </div>
+          </div>
+          <div class="history-list" id="historyList"></div>
+        </div>
+      </section>
+
+      <!-- ================= TAB 8: AUTO QUIZ GENERATOR ================= -->
+      <section class="tab-panel" id="tab-quiz">
+        <div class="bento-card">
+          <div class="panel-header">
+            <div>
+              <h2>Auto Quiz Generator</h2>
+              <p class="panel-sub">Test your understanding with interactive MCQs generated from your research corpus</p>
+            </div>
+            <div class="panel-header-actions">
+              <select id="quizDifficulty" class="select-input">
+                <option value="easy">Easy</option>
+                <option value="medium" selected>Medium</option>
+                <option value="hard">Hard</option>
+              </select>
+              <select id="quizCount" class="select-input">
+                <option value="3">3 Questions</option>
+                <option value="5" selected>5 Questions</option>
+              </select>
+              <button type="button" class="btn-primary-sm" id="generateQuizBtn">Generate Quiz</button>
+            </div>
+          </div>
+
+          <div class="quiz-score-bar" id="quizScoreBar">
+            <span>Score: <strong id="quizScoreVal">0</strong> / <strong id="quizTotalVal">0</strong></span>
+            <button type="button" class="btn-soft" id="retryQuizBtn">Retry</button>
+          </div>
+
+          <div class="quiz-list" id="quizList"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
