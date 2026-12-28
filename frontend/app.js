@@ -1,4 +1,4 @@
-let useMock = false;
+﻿let useMock = false;
 const API_BASE = "http://127.0.0.1:8000";
 const HISTORY_KEY = "multi_doc_qa_history_v1";
 const THEME_KEY = "multi_doc_qa_theme_v1";
@@ -30,7 +30,7 @@ const SAMPLE_MATRIX = [
   },
   {
     paper: "Lost_in_Middle_Liu2024.pdf",
-    methodology: "Controlled positional evaluation across 10–30 retrieved documents",
+    methodology: "Controlled positional evaluation across 10-30 retrieved documents",
     dataset: "Multi-doc QA benchmarks",
     model: "Long-context LLMs (GPT-3.5 / Claude)",
     results: "U-shaped recall drop when evidence sits in middle of prompt",
@@ -64,15 +64,15 @@ const SAMPLE_GAPS = [
 ];
 
 const GRAPH_NODES = [
-  { id: "rag", label: "RAG 2020", type: "paper", x: 150, y: 120, meta: "Lewis et al., 2020 • 19 pages • Parametric + non-parametric QA" },
-  { id: "dpr", label: "DPR 2020", type: "paper", x: 150, y: 270, meta: "Karpukhin et al., 2020 • 13 pages • Dual BERT dense retriever" },
-  { id: "liu", label: "Liu 2024", type: "paper", x: 380, y: 315, meta: "Liu et al., 2024 • 18 pages • Long-context positional drop" },
+  { id: "rag", label: "RAG 2020", type: "paper", x: 150, y: 120, meta: "Lewis et al., 2020 â€¢ 19 pages â€¢ Parametric + non-parametric QA" },
+  { id: "dpr", label: "DPR 2020", type: "paper", x: 150, y: 270, meta: "Karpukhin et al., 2020 â€¢ 13 pages â€¢ Dual BERT dense retriever" },
+  { id: "liu", label: "Liu 2024", type: "paper", x: 380, y: 315, meta: "Liu et al., 2024 â€¢ 18 pages â€¢ Long-context positional drop" },
   { id: "bart", label: "BART Seq2Seq", type: "method", x: 345, y: 75, meta: "Generative sequence-to-sequence answer synthesis" },
   { id: "faiss", label: "FAISS Index", type: "method", x: 360, y: 195, meta: "Fast inner-product dense vector similarity search" },
   { id: "squad", label: "SQuAD", type: "dataset", x: 565, y: 250, meta: "Exact lexical-overlap QA benchmark" },
   { id: "nq", label: "Natural Qs", type: "dataset", x: 565, y: 120, meta: "Open-domain Wikipedia question answering dataset" },
-  { id: "c1", label: "Cuts Hallucinations", type: "claim", x: 615, y: 55, meta: "Claim • Verified by DeBERTa NLI (94% support)" },
-  { id: "c2", label: "Mid-Context Drop", type: "claim", x: 615, y: 345, meta: "Claim • Contradicts unlimited context-expansion assumption" }
+  { id: "c1", label: "Cuts Hallucinations", type: "claim", x: 615, y: 55, meta: "Claim â€¢ Verified by DeBERTa NLI (94% support)" },
+  { id: "c2", label: "Mid-Context Drop", type: "claim", x: 615, y: 345, meta: "Claim â€¢ Contradicts unlimited context-expansion assumption" }
 ];
 
 const GRAPH_EDGES = [
@@ -91,7 +91,6 @@ let queryHistory = loadHistory();
 let latencySamplesMs = [];
 let activeGraphFilter = "all";
 
-// DOM
 const navPills = document.querySelectorAll(".nav-pill");
 const tabPanels = document.querySelectorAll(".tab-panel");
 const brandHomeBtn = document.getElementById("brandHomeBtn");
@@ -187,41 +186,45 @@ function init() {
   updateModeUI();
   checkBackendOnStartup();
 
-  brandHomeBtn.addEventListener("click", () => switchTab("home"));
+  if (brandHomeBtn) brandHomeBtn.addEventListener("click", () => switchTab("home"));
   navPills.forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
   document.querySelectorAll("[data-jump-tab]").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.jumpTab));
   });
 
-  themeToggleBtn.addEventListener("click", toggleTheme);
-  modeToggleBtn.addEventListener("click", toggleMode);
+  if (themeToggleBtn) themeToggleBtn.addEventListener("click", toggleTheme);
+  if (modeToggleBtn) modeToggleBtn.addEventListener("click", toggleMode);
 
-  // Profile dropdown
-  profileBtn.addEventListener("click", (e) => {
-    e.stopPropagation();
-    const isOpen = profileMenu.classList.toggle("open");
-    profileBtn.setAttribute("aria-expanded", String(isOpen));
-  });
-  document.addEventListener("click", () => {
-    profileMenu.classList.remove("open");
-    profileBtn.setAttribute("aria-expanded", "false");
-  });
-  logoutBtn.addEventListener("click", handleLogout);
+  if (profileBtn && profileMenu) {
+    profileBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const isOpen = profileMenu.classList.toggle("open");
+      profileBtn.setAttribute("aria-expanded", String(isOpen));
+    });
+    document.addEventListener("click", () => {
+      profileMenu.classList.remove("open");
+      profileBtn.setAttribute("aria-expanded", "false");
+    });
+  }
+  if (logoutBtn) logoutBtn.addEventListener("click", handleLogout);
 
-  // Hero Ask + chips
-  heroAskForm.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const q = heroAskInput.value.trim();
-    if (!q) {
+  if (heroAskForm) {
+    heroAskForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const q = heroAskInput.value.trim();
+      if (!q) {
+        switchTab("qa");
+        if (questionInput) questionInput.focus();
+        return;
+      }
+      heroAskInput.value = "";
       switchTab("qa");
-      questionInput.focus();
-      return;
-    }
-    heroAskInput.value = "";
-    switchTab("qa");
-    questionInput.value = q;
-    questionForm.requestSubmit();
-  });
+      if (questionInput && questionForm) {
+        questionInput.value = q;
+        questionForm.requestSubmit();
+      }
+    });
+  }
 
   document.querySelectorAll(".hero-chip").forEach((chip) => {
     chip.addEventListener("click", () => {
@@ -233,105 +236,122 @@ function init() {
     });
   });
 
-  homeConflictInspectBtn.addEventListener("click", () => switchTab("conflicts"));
+  if (homeConflictInspectBtn) homeConflictInspectBtn.addEventListener("click", () => switchTab("conflicts"));
 
-  // Upload handlers
-  fileInput.addEventListener("change", (e) => addFiles(e.target.files));
-  dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("dragover"); });
-  dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
-  dropZone.addEventListener("drop", (e) => {
-    e.preventDefault();
-    dropZone.classList.remove("dragover");
-    addFiles(e.dataTransfer.files);
-  });
+  if (fileInput) fileInput.addEventListener("change", (e) => addFiles(e.target.files));
+  if (dropZone) {
+    dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("dragover"); });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropZone.classList.remove("dragover");
+      addFiles(e.dataTransfer.files);
+    });
+  }
 
-  fileList.addEventListener("click", (e) => {
-    const btn = e.target.closest(".remove-btn");
-    if (!btn) return;
-    const removed = documents.splice(Number(btn.dataset.index), 1)[0];
-    renderFiles();
-    renderSummaryOptions();
-    renderAnalytics();
-    setIndexStatus("File list updated. Click Process & Index.", true);
-    if (removed) showToast(`Removed ${removed.name}`, "warn");
-  });
+  if (fileList) {
+    fileList.addEventListener("click", (e) => {
+      const btn = e.target.closest(".remove-btn");
+      if (!btn) return;
+      const removed = documents.splice(Number(btn.dataset.index), 1)[0];
+      renderFiles();
+      renderSummaryOptions();
+      renderAnalytics();
+      setIndexStatus("File list updated. Click Process & Index.", true);
+      if (removed) showToast(`Removed ${removed.name}`, "warn");
+    });
+  }
 
-  restoreSampleBtn.addEventListener("click", () => {
-    documents = DEFAULT_SAMPLE_DOCS.map((d) => ({ ...d }));
-    renderFiles();
-    renderSummaryOptions();
-    renderAnalytics();
-    setIndexStatus("Sample workspace restored (3 files).", false);
-    showToast("Sample documents restored.", "success");
-  });
+  if (restoreSampleBtn) {
+    restoreSampleBtn.addEventListener("click", () => {
+      documents = DEFAULT_SAMPLE_DOCS.map((d) => ({ ...d }));
+      renderFiles();
+      renderSummaryOptions();
+      renderAnalytics();
+      setIndexStatus("Sample workspace restored (3 files).", false);
+      showToast("Sample documents restored.", "success");
+    });
+  }
 
-  clearDocsBtn.addEventListener("click", () => {
-    documents = [];
-    renderFiles();
-    renderSummaryOptions();
-    renderAnalytics();
-    setIndexStatus("No documents loaded. Drop files above.", true);
-    showToast("All documents cleared.", "warn");
-  });
+  if (clearDocsBtn) {
+    clearDocsBtn.addEventListener("click", () => {
+      documents = [];
+      renderFiles();
+      renderSummaryOptions();
+      renderAnalytics();
+      setIndexStatus("No documents loaded. Drop files above.", true);
+      showToast("All documents cleared.", "warn");
+    });
+  }
 
-  indexBtn.addEventListener("click", handleIndexDocuments);
+  if (indexBtn) indexBtn.addEventListener("click", handleIndexDocuments);
 
-  // Q&A controls
-  toggleSettingsBtn.addEventListener("click", () => settingsDrawer.classList.toggle("open"));
-  bindSlider(chunkSize, chunkSizeVal, () => {
-    const maxOv = Math.max(0, Number(chunkSize.value) - 50);
-    if (Number(overlap.value) > maxOv) {
-      overlap.value = String(maxOv);
-      overlapVal.textContent = overlap.value;
-    }
-    setIndexStatus("Settings changed. Click Process & Index on Home.", true);
-  });
-  bindSlider(overlap, overlapVal);
-  bindSlider(topK, topKVal);
+  if (toggleSettingsBtn && settingsDrawer) {
+    toggleSettingsBtn.addEventListener("click", () => settingsDrawer.classList.toggle("open"));
+  }
+  if (chunkSize && chunkSizeVal) {
+    bindSlider(chunkSize, chunkSizeVal, () => {
+      const maxOv = Math.max(0, Number(chunkSize.value) - 50);
+      if (overlap && overlapVal && Number(overlap.value) > maxOv) {
+        overlap.value = String(maxOv);
+        overlapVal.textContent = overlap.value;
+      }
+      setIndexStatus("Settings changed. Click Process & Index on Home.", true);
+    });
+  }
+  if (overlap && overlapVal) bindSlider(overlap, overlapVal);
+  if (topK && topKVal) bindSlider(topK, topKVal);
 
-  resetRetrievalBtn.addEventListener("click", () => {
-    chunkSize.value = "250"; chunkSizeVal.textContent = "250";
-    overlap.value = "50"; overlapVal.textContent = "50";
-    topK.value = "5"; topKVal.textContent = "5";
-    showToast("Retrieval settings reset.", "success");
-  });
+  if (resetRetrievalBtn) {
+    resetRetrievalBtn.addEventListener("click", () => {
+      if (chunkSize && chunkSizeVal) { chunkSize.value = "250"; chunkSizeVal.textContent = "250"; }
+      if (overlap && overlapVal) { overlap.value = "50"; overlapVal.textContent = "50"; }
+      if (topK && topKVal) { topK.value = "5"; topKVal.textContent = "5"; }
+      showToast("Retrieval settings reset.", "success");
+    });
+  }
 
   document.querySelectorAll(".q-chip").forEach((chip) => {
     chip.addEventListener("click", () => {
-      questionInput.value = chip.dataset.q;
-      questionForm.requestSubmit();
+      if (questionInput && questionForm) {
+        questionInput.value = chip.dataset.q;
+        questionForm.requestSubmit();
+      }
     });
   });
 
-  clearChatBtn.addEventListener("click", () => {
-    renderWelcomeMessage();
-    showToast("Chat cleared.", "success");
-  });
+  if (clearChatBtn) {
+    clearChatBtn.addEventListener("click", () => {
+      renderWelcomeMessage();
+      showToast("Chat cleared.", "success");
+    });
+  }
 
-  questionForm.addEventListener("submit", handleAsk);
+  if (questionForm) questionForm.addEventListener("submit", handleAsk);
 
-  chatMessages.addEventListener("click", async (e) => {
-    const copyBtn = e.target.closest(".copy-msg-btn");
-    if (copyBtn) {
-      const ok = await copyToClipboard(copyBtn.dataset.copyText || "");
-      if (ok) showToast("Answer copied!", "success");
-      return;
-    }
-    const citCard = e.target.closest(".citation-card");
-    if (citCard) {
-      document.querySelectorAll(".citation-card").forEach((c) => c.classList.remove("active"));
-      citCard.classList.add("active");
-      viewerDocName.textContent = citCard.dataset.doc || "Document";
-      viewerPageBadge.textContent = `Page ${citCard.dataset.page || 1}`;
-      viewerSnippet.textContent = `"${citCard.dataset.snippet || ""}"`;
-      viewerNliBadge.textContent = useMock ? "Preview Grounding" : "Semantic Match";
-      viewerMetaText.textContent = `Confidence: ${citCard.dataset.conf || "—"}`;
-    }
-  });
+  if (chatMessages) {
+    chatMessages.addEventListener("click", async (e) => {
+      const copyBtn = e.target.closest(".copy-msg-btn");
+      if (copyBtn) {
+        const ok = await copyToClipboard(copyBtn.dataset.copyText || "");
+        if (ok) showToast("Answer copied!", "success");
+        return;
+      }
+      const citCard = e.target.closest(".citation-card");
+      if (citCard) {
+        document.querySelectorAll(".citation-card").forEach((c) => c.classList.remove("active"));
+        citCard.classList.add("active");
+        if (viewerDocName) viewerDocName.textContent = citCard.dataset.doc || "Document";
+        if (viewerPageBadge) viewerPageBadge.textContent = `Page ${citCard.dataset.page || 1}`;
+        if (viewerSnippet) viewerSnippet.textContent = `"${citCard.dataset.snippet || ""}"`;
+        if (viewerNliBadge) viewerNliBadge.textContent = useMock ? "Preview Grounding" : "Semantic Match";
+        if (viewerMetaText) viewerMetaText.textContent = `Confidence: ${citCard.dataset.conf || "-"}`;
+      }
+    });
+  }
 
-  // Matrix, Conflicts, Graph
-  exportMatrixCsvBtn.addEventListener("click", exportMatrixCsv);
-  conflictFilterSelect.addEventListener("change", renderConflicts);
+  if (exportMatrixCsvBtn) exportMatrixCsvBtn.addEventListener("click", exportMatrixCsv);
+  if (conflictFilterSelect) conflictFilterSelect.addEventListener("change", renderConflicts);
   graphFilterBtns.forEach((btn) => {
     btn.addEventListener("click", () => {
       graphFilterBtns.forEach((b) => b.classList.remove("active"));
@@ -341,56 +361,69 @@ function init() {
     });
   });
 
-  // Analytics & History
-  summaryDocSelect.addEventListener("change", renderSummary);
-  summaryLen.addEventListener("change", renderSummary);
-  topN.addEventListener("input", () => {
-    topNVal.textContent = topN.value;
-    if (isTabActive("analytics")) renderCharts();
-  });
-  topicCount.addEventListener("change", () => {
-    if (isTabActive("analytics")) renderCharts();
-  });
-  copySummaryBtn.addEventListener("click", async () => {
-    if (await copyToClipboard(summaryText.textContent || "")) showToast("Summary copied!", "success");
-  });
-  runAnalyticsBtn.addEventListener("click", () => {
-    renderAnalytics();
-    showToast("Analytics refreshed.", "success");
-  });
-  exportAnalyticsBtn.addEventListener("click", handleExportAnalytics);
+  if (summaryDocSelect) summaryDocSelect.addEventListener("change", renderSummary);
+  if (summaryLen) summaryLen.addEventListener("change", renderSummary);
+  if (topN && topNVal) {
+    topN.addEventListener("input", () => {
+      topNVal.textContent = topN.value;
+      if (isTabActive("analytics")) renderCharts();
+    });
+  }
+  if (topicCount) {
+    topicCount.addEventListener("change", () => {
+      if (isTabActive("analytics")) renderCharts();
+    });
+  }
+  if (copySummaryBtn && summaryText) {
+    copySummaryBtn.addEventListener("click", async () => {
+      if (await copyToClipboard(summaryText.textContent || "")) showToast("Summary copied!", "success");
+    });
+  }
+  if (runAnalyticsBtn) {
+    runAnalyticsBtn.addEventListener("click", () => {
+      renderAnalytics();
+      showToast("Analytics refreshed.", "success");
+    });
+  }
+  if (exportAnalyticsBtn) exportAnalyticsBtn.addEventListener("click", handleExportAnalytics);
 
-  historySearch.addEventListener("input", renderHistory);
-  exportHistoryBtn.addEventListener("click", () => {
-    if (queryHistory.length === 0) return showToast("No history yet.", "warn");
-    downloadJson(queryHistory, "qa_query_history.json");
-  });
-  clearHistoryBtn.addEventListener("click", () => {
-    queryHistory = [];
-    saveHistory();
-    renderHistory();
-    renderEvalStats();
-    showToast("History cleared.", "success");
-  });
-  historyList.addEventListener("click", (e) => {
-    const rerun = e.target.closest(".rerun-btn");
-    if (rerun) {
-      const item = queryHistory[Number(rerun.dataset.index)];
-      if (item) {
-        switchTab("qa");
-        questionInput.value = item.question;
-        questionForm.requestSubmit();
-      }
-      return;
-    }
-    const del = e.target.closest(".delete-history-btn");
-    if (del) {
-      queryHistory.splice(Number(del.dataset.index), 1);
+  if (historySearch) historySearch.addEventListener("input", renderHistory);
+  if (exportHistoryBtn) {
+    exportHistoryBtn.addEventListener("click", () => {
+      if (queryHistory.length === 0) return showToast("No history yet.", "warn");
+      downloadJson(queryHistory, "qa_query_history.json");
+    });
+  }
+  if (clearHistoryBtn) {
+    clearHistoryBtn.addEventListener("click", () => {
+      queryHistory = [];
       saveHistory();
       renderHistory();
       renderEvalStats();
-    }
-  });
+      showToast("History cleared.", "success");
+    });
+  }
+  if (historyList) {
+    historyList.addEventListener("click", (e) => {
+      const rerun = e.target.closest(".rerun-btn");
+      if (rerun) {
+        const item = queryHistory[Number(rerun.dataset.index)];
+        if (item && questionInput && questionForm) {
+          switchTab("qa");
+          questionInput.value = item.question;
+          questionForm.requestSubmit();
+        }
+        return;
+      }
+      const del = e.target.closest(".delete-history-btn");
+      if (del) {
+        queryHistory.splice(Number(del.dataset.index), 1);
+        saveHistory();
+        renderHistory();
+        renderEvalStats();
+      }
+    });
+  }
 
   window.addEventListener("resize", () => {
     if (isTabActive("analytics") || isTabActive("eval")) resizePlots();
@@ -413,7 +446,7 @@ function hydrateUserProfile() {
   try {
     const raw = localStorage.getItem(USER_KEY) || sessionStorage.getItem(USER_KEY);
     if (raw) user = JSON.parse(raw);
-  } catch { /* ignore */ }
+  } catch (e) { /* ignore */ }
 
   if (user && user.name) {
     const first = user.name.trim().split(/\s+/)[0];
@@ -421,17 +454,17 @@ function hydrateUserProfile() {
     const initials = parts.length > 1
       ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
       : parts[0].slice(0, 2).toUpperCase();
-    profileName.textContent = first;
-    profileAvatar.textContent = initials;
-    profileMenuName.textContent = user.name;
-    profileMenuEmail.textContent = user.email || "";
-    logoutBtnLabel.textContent = "Sign Out";
+    if (profileName) profileName.textContent = first;
+    if (profileAvatar) profileAvatar.textContent = initials;
+    if (profileMenuName) profileMenuName.textContent = user.name;
+    if (profileMenuEmail) profileMenuEmail.textContent = user.email || "";
+    if (logoutBtnLabel) logoutBtnLabel.textContent = "Sign Out";
   } else {
-    profileName.textContent = "Guest";
-    profileAvatar.textContent = "MQ";
-    profileMenuName.textContent = "Guest Preview";
-    profileMenuEmail.textContent = "Sign in to save session";
-    logoutBtnLabel.textContent = "Go to Sign In";
+    if (profileName) profileName.textContent = "Guest";
+    if (profileAvatar) profileAvatar.textContent = "MQ";
+    if (profileMenuName) profileMenuName.textContent = "Guest Preview";
+    if (profileMenuEmail) profileMenuEmail.textContent = "Sign in to save session";
+    if (logoutBtnLabel) logoutBtnLabel.textContent = "Go to Sign In";
   }
 }
 
@@ -443,21 +476,21 @@ async function handleLogout() {
         method: "POST",
         headers: { Authorization: `Bearer ${token}` }
       });
-    } catch { /* ignore offline logout */ }
+    } catch (e) { /* ignore */ }
   }
   try {
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(USER_KEY);
     sessionStorage.removeItem(TOKEN_KEY);
     sessionStorage.removeItem(USER_KEY);
-  } catch { /* ignore */ }
+  } catch (e) { /* ignore */ }
   window.location.href = "login.html";
 }
 
 function getStoredToken() {
   try {
     return localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY) || "";
-  } catch {
+  } catch (e) {
     return "";
   }
 }
@@ -498,19 +531,20 @@ function applySavedTheme() {
   try {
     const saved = localStorage.getItem(THEME_KEY);
     if (saved === "dark" || saved === "light") theme = saved;
-  } catch { /* ignore */ }
+  } catch (e) { /* ignore */ }
   document.documentElement.setAttribute("data-theme", theme);
 }
 
 function toggleTheme() {
   const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
   document.documentElement.setAttribute("data-theme", next);
-  try { localStorage.setItem(THEME_KEY, next); } catch { /* ignore */ }
+  try { localStorage.setItem(THEME_KEY, next); } catch (e) { /* ignore */ }
   if (isTabActive("analytics")) renderCharts();
   if (isTabActive("eval")) renderEvalChart();
 }
 
 function updateModeUI() {
+  if (!modeBadgeText || !modeToggleBtn) return;
   if (useMock) {
     modeBadgeText.textContent = "Demo Mode";
     modeToggleBtn.classList.add("offline");
@@ -530,18 +564,47 @@ async function checkBackendOnStartup() {
     const data = await res.json();
     useMock = false;
     updateModeUI();
+
+    try {
+      const docRes = await fetch(`${API_BASE}/documents`);
+      if (docRes.ok) {
+        const docData = await docRes.json();
+        if (Array.isArray(docData.documents) && docData.documents.length > 0) {
+          docData.documents.forEach((bd) => {
+            if (!documents.some((d) => d.name === bd.name)) {
+              const estWords = Math.max(250, Math.round((bd.size || 3500) / 14));
+              const estPages = bd.pages || Math.max(1, Math.round((bd.size || 45000) / 45000));
+              documents.push({
+                name: bd.name,
+                pages: estPages,
+                words: bd.words || estWords,
+                chunks: bd.chunks || estimateChunks(bd.words || estWords),
+                avgSent: 19.5,
+                fre: 44.0,
+                fk: 11.4,
+                source: "backend"
+              });
+            }
+          });
+          renderFiles();
+          renderSummaryOptions();
+          renderAnalytics();
+        }
+      }
+    } catch (e) { /* ignore */ }
+
     const count = Array.isArray(data.documents) ? data.documents.length : 0;
     setIndexStatus(
       count > 0
-        ? `FastAPI live • ${count} file(s) already indexed.`
-        : "FastAPI live • Upload a file & click Process & Index.",
+        ? `FastAPI live â€¢ ${count} file(s) already indexed.`
+        : "FastAPI live â€¢ Upload a file & click Process & Index.",
       false
     );
-  } catch {
+  } catch (e) {
     clearTimeout(timer);
     useMock = true;
     updateModeUI();
-    setIndexStatus("Backend offline • Running in Demo Mode.", true);
+    setIndexStatus("Backend offline â€¢ Running in Demo Mode.", true);
   }
 }
 
@@ -554,7 +617,7 @@ async function toggleMode() {
       if (!res.ok) throw new Error();
       setIndexStatus("Connected to FastAPI backend.", false);
       showToast("Connected to FastAPI Live!", "success");
-    } catch {
+    } catch (e) {
       setIndexStatus("FastAPI not detected on :8000.", true);
       showToast("Start uvicorn on :8000 or click again for Demo.", "warn");
     }
@@ -564,37 +627,34 @@ async function toggleMode() {
   }
 }
 
-function setIndexStatus(msg, isWarn = false) {
+function setIndexStatus(msg, isWarn) {
+  if (!indexStatus) return;
   indexStatus.textContent = msg;
-  indexStatus.classList.toggle("warn", isWarn);
+  indexStatus.classList.toggle("warn", Boolean(isWarn));
 }
 
 function renderHomeSnapshots() {
-  const bars = [
-    ["dense retrieval", 92],
-    ["hallucination", 78],
-    ["passage reranking", 68],
-    ["NLI verification", 54]
-  ];
-  homeTfidfBars.innerHTML = bars
-    .map(
-      ([label, pct]) => `
-      <div class="tfidf-row">
-        <span>${escapeHtml(label)}</span>
-        <div class="tfidf-track"><div class="tfidf-fill" style="width:${pct}%"></div></div>
-      </div>`
-    )
-    .join("");
+  if (homeTfidfBars) {
+    const bars = [
+      ["dense retrieval", 92],
+      ["hallucination", 78],
+      ["passage reranking", 68],
+      ["NLI verification", 54]
+    ];
+    homeTfidfBars.innerHTML = bars
+      .map(([label, pct]) => (
+        `<div class="tfidf-row"><span>${escapeHtml(label)}</span><div class="tfidf-track"><div class="tfidf-fill" style="width:${pct}%"></div></div></div>`
+      ))
+      .join("");
+  }
 
-  const gapHtml = SAMPLE_GAPS.map(
-    (g) => `
-      <li class="gap-item">
-        <span class="gap-left"><span class="gap-dot"></span><span>${escapeHtml(g.title)}</span></span>
-        <span class="prio-pill ${g.cls}">${escapeHtml(g.prio)}</span>
-      </li>`
-  ).join("");
-  homeGapList.innerHTML = gapHtml;
-  graphGapList.innerHTML = gapHtml;
+  const gapHtml = SAMPLE_GAPS
+    .map((g) => (
+      `<li class="gap-item"><span class="gap-left"><span class="gap-dot"></span><span>${escapeHtml(g.title)}</span></span><span class="prio-pill ${g.cls}">${escapeHtml(g.prio)}</span></li>`
+    ))
+    .join("");
+  if (homeGapList) homeGapList.innerHTML = gapHtml;
+  if (graphGapList) graphGapList.innerHTML = gapHtml;
 }
 
 async function addFiles(fileListObj) {
@@ -621,7 +681,7 @@ async function addFiles(fileListObj) {
           words = tokens.length;
           pages = Math.max(1, Math.ceil(words / 400));
         }
-      } catch { /* fallback */ }
+      } catch (e) { /* fallback */ }
     }
 
     documents.push({
@@ -646,18 +706,19 @@ async function addFiles(fileListObj) {
     setIndexStatus(`${added} file(s) ready. Click Process & Index.`, true);
     showToast(`Added ${added} file(s).`, "success");
   }
-  fileInput.value = "";
+  if (fileInput) fileInput.value = "";
 }
 
 function estimateChunks(words) {
-  const size = Number(chunkSize.value);
-  const ov = Number(overlap.value);
+  const size = chunkSize ? Number(chunkSize.value) : 250;
+  const ov = overlap ? Number(overlap.value) : 50;
   return Math.max(1, Math.ceil(words / Math.max(50, size - ov)));
 }
 
 function renderFiles() {
-  homeFileCount.textContent = `${documents.length} file${documents.length === 1 ? "" : "s"}`;
-  heroAskInput.placeholder = `Ask anything across your ${documents.length} uploaded research file(s)...`;
+  if (homeFileCount) homeFileCount.textContent = `${documents.length} file${documents.length === 1 ? "" : "s"}`;
+  if (heroAskInput) heroAskInput.placeholder = `Ask anything across your ${documents.length} uploaded research file(s)...`;
+  if (!fileList) return;
 
   if (documents.length === 0) {
     fileList.innerHTML = `<li class="file-item"><span class="file-info">No files loaded yet.</span></li>`;
@@ -667,25 +728,18 @@ function renderFiles() {
   fileList.innerHTML = documents
     .map((d, i) => {
       const ext = d.name.split(".").pop().toLowerCase();
-      return `
-        <li class="file-item">
-          <span class="file-badge ${escapeHtml(ext)}">${escapeHtml(ext)}</span>
-          <div class="file-meta">
-            <div class="file-name" title="${escapeHtml(d.name)}">${escapeHtml(d.name)}</div>
-            <div class="file-info">${d.pages} pages &bull; ~${d.chunks} chunks</div>
-          </div>
-          <button type="button" class="remove-btn" data-index="${i}" title="Remove">&times;</button>
-        </li>`;
+      return `<li class="file-item"><span class="file-badge ${escapeHtml(ext)}">${escapeHtml(ext)}</span><div class="file-meta"><div class="file-name" title="${escapeHtml(d.name)}">${escapeHtml(d.name)}</div><div class="file-info">${d.pages} pages â€¢ ~${d.chunks} chunks</div></div><button type="button" class="remove-btn" data-index="${i}" title="Remove">Ã—</button></li>`;
     })
     .join("");
 }
 
 async function handleIndexDocuments() {
   if (documents.length === 0) return showToast("Upload at least one document first.", "warn");
+  if (!indexBtn) return;
 
   const orig = indexBtn.innerHTML;
   indexBtn.disabled = true;
-  indexBtn.innerHTML = `<span>Indexing...</span>`;
+  indexBtn.innerHTML = "<span>Indexing...</span>";
 
   if (useMock) {
     await sleep(500);
@@ -706,8 +760,8 @@ async function handleIndexDocuments() {
       }
       const fd = new FormData();
       realFiles.forEach((d) => fd.append("files", d.rawFile));
-      fd.append("chunk_size", chunkSize.value);
-      fd.append("overlap", overlap.value);
+      fd.append("chunk_size", chunkSize ? chunkSize.value : "250");
+      fd.append("overlap", overlap ? overlap.value : "50");
 
       const res = await fetch(`${API_BASE}/upload`, { method: "POST", body: fd });
       const data = await res.json().catch(() => ({}));
@@ -725,28 +779,19 @@ async function handleIndexDocuments() {
 }
 
 function renderWelcomeMessage() {
-  chatMessages.innerHTML = `
-    <div class="msg msg-assistant">
-      <div class="msg-body">
-        <div class="answer-meta">
-          <div class="answer-meta-left">
-            <span class="assistant-tag">MQ Assistant</span>
-            <span class="conf-badge">Ready</span>
-          </div>
-        </div>
-        <p>Ask single-document, cross-document, or comparison questions across your indexed files. Click any returned citation card to inspect the matched snippet in the Evidence Preview panel.</p>
-      </div>
-    </div>`;
+  if (!chatMessages) return;
+  chatMessages.innerHTML = `<div class="msg msg-assistant"><div class="msg-body"><div class="answer-meta"><div class="answer-meta-left"><span class="assistant-tag">MQ Assistant</span><span class="conf-badge">Ready</span></div></div><p>Ask single-document, cross-document, or comparison questions across your indexed files. Click any returned citation card to inspect the matched snippet in the Evidence Preview panel.</p></div></div>`;
 }
 
 async function handleAsk(e) {
   e.preventDefault();
+  if (!questionInput || !chatMessages) return;
   const query = questionInput.value.trim();
   if (!query) return;
 
   appendUserMessage(query);
   questionInput.value = "";
-  askBtn.disabled = true;
+  if (askBtn) askBtn.disabled = true;
 
   const typingEl = document.createElement("div");
   typingEl.className = "msg msg-assistant";
@@ -764,7 +809,7 @@ async function handleAsk(e) {
       const res = await fetch(`${API_BASE}/ask`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: query, top_k: Number(topK.value) })
+        body: JSON.stringify({ question: query, top_k: topK ? Number(topK.value) : 5 })
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
@@ -800,13 +845,13 @@ async function handleAsk(e) {
   saveHistory();
   renderHistory();
   renderEvalStats();
-  askBtn.disabled = false;
+  if (askBtn) askBtn.disabled = false;
 }
 
 function updateLatencyUI() {
   if (latencySamplesMs.length === 0) return;
   const avgSec = (latencySamplesMs.reduce((a, b) => a + b, 0) / latencySamplesMs.length / 1000).toFixed(2);
-  homeLatencyVal.textContent = `${avgSec}s`;
+  if (homeLatencyVal) homeLatencyVal.textContent = `${avgSec}s`;
   const evalLat = document.getElementById("evalLatency");
   if (evalLat) evalLat.textContent = `${avgSec}s`;
 }
@@ -847,12 +892,13 @@ function buildMockAnswer(query) {
     abstained: false,
     confidence: 0.91,
     citations: [
-      { doc: documents[0]?.name || "RAG_Paper_Lewis2020.pdf", page: 5, snippet: "RAG generates responses that are more factual, specific, and diverse than parametric-only baselines." }
+      { doc: documents[0] ? documents[0].name : "RAG_Paper_Lewis2020.pdf", page: 5, snippet: "RAG generates responses that are more factual, specific, and diverse than parametric-only baselines." }
     ]
   };
 }
 
 function appendUserMessage(text) {
+  if (!chatMessages) return;
   const div = document.createElement("div");
   div.className = "msg msg-user";
   div.innerHTML = `<div class="msg-body">${escapeHtml(text)}</div>`;
@@ -861,59 +907,30 @@ function appendUserMessage(text) {
 }
 
 function appendAssistantMessage(data) {
+  if (!chatMessages) return;
   const div = document.createElement("div");
   div.className = `msg msg-assistant${data.abstained ? " abstained" : ""}`;
   const pct = Math.round((data.confidence || 0) * 100);
-  const confText = data.abstained ? "Low Confidence • Abstained" : `Confidence: ${pct}%`;
+  const confText = data.abstained ? "Low Confidence â€¢ Abstained" : `Confidence: ${pct}%`;
 
-  const citations = (data.citations || []).slice(0, Number(topK.value));
+  const limit = topK ? Number(topK.value) : 5;
+  const citations = (data.citations || []).slice(0, limit);
   const citHtml = citations.length
-    ? `<div class="citations">
-         <div class="citations-title">Source Citations (${citations.length})</div>
-         ${citations.map((c) => `
-           <button type="button" class="citation-card"
-             data-doc="${escapeHtml(c.doc)}"
-             data-page="${escapeHtml(String(c.page))}"
-             data-snippet="${escapeHtml(c.snippet)}"
-             data-conf="${escapeHtml(confText)}">
-             <div class="citation-head">
-               <span>${escapeHtml(c.doc)}</span>
-               <span class="citation-page">Page ${escapeHtml(String(c.page))}</span>
-             </div>
-             <div class="citation-snippet">"${escapeHtml(c.snippet)}"</div>
-           </button>`).join("")}
-       </div>`
+    ? `<div class="citations"><div class="citations-title">Source Citations (${citations.length})</div>${citations.map((c) => `<button type="button" class="citation-card" data-doc="${escapeHtml(c.doc)}" data-page="${escapeHtml(String(c.page))}" data-snippet="${escapeHtml(c.snippet)}" data-conf="${escapeHtml(confText)}"><div class="citation-head"><span>${escapeHtml(c.doc)}</span><span class="citation-page">Page ${escapeHtml(String(c.page))}</span></div><div class="citation-snippet">"${escapeHtml(c.snippet)}"</div></button>`).join("")}</div>`
     : "";
 
   const copyText = data.answer + (citations.length ? "\n\nSources:\n" + citations.map((c) => `- ${c.doc} (p.${c.page})`).join("\n") : "");
 
-  div.innerHTML = `
-    <div class="msg-body">
-      <div class="answer-meta">
-        <div class="answer-meta-left">
-          <span class="assistant-tag">MQ Assistant</span>
-          <span class="conf-badge${data.abstained ? " low" : ""}">${escapeHtml(confText)}</span>
-        </div>
-        <button type="button" class="copy-msg-btn" data-copy-text="${escapeHtml(copyText)}">Copy</button>
-      </div>
-      <p>${escapeHtml(data.answer)}</p>
-      ${citHtml}
-    </div>`;
+  div.innerHTML = `<div class="msg-body"><div class="answer-meta"><div class="answer-meta-left"><span class="assistant-tag">MQ Assistant</span><span class="conf-badge${data.abstained ? " low" : ""}">${escapeHtml(confText)}</span></div><button type="button" class="copy-msg-btn" data-copy-text="${escapeHtml(copyText)}">Copy</button></div><p>${escapeHtml(data.answer)}</p>${citHtml}</div>`;
   chatMessages.appendChild(div);
   chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
-/* ================= Matrix ================= */
 function renderMatrix() {
-  matrixTableBody.innerHTML = SAMPLE_MATRIX.map((r) => `
-    <tr>
-      <td><strong>${escapeHtml(r.paper)}</strong></td>
-      <td>${escapeHtml(r.methodology)}</td>
-      <td>${escapeHtml(r.dataset)}</td>
-      <td>${escapeHtml(r.model)}</td>
-      <td>${escapeHtml(r.results)}</td>
-      <td>${escapeHtml(r.limitations)}</td>
-    </tr>`).join("");
+  if (!matrixTableBody) return;
+  matrixTableBody.innerHTML = SAMPLE_MATRIX.map((r) => (
+    `<tr><td><strong>${escapeHtml(r.paper)}</strong></td><td>${escapeHtml(r.methodology)}</td><td>${escapeHtml(r.dataset)}</td><td>${escapeHtml(r.model)}</td><td>${escapeHtml(r.results)}</td><td>${escapeHtml(r.limitations)}</td></tr>`
+  )).join("");
 }
 
 function exportMatrixCsv() {
@@ -929,23 +946,18 @@ function exportMatrixCsv() {
   showToast("Comparison matrix exported as CSV.", "success");
 }
 
-/* ================= Conflicts ================= */
 function renderConflicts() {
+  if (!conflictFilterSelect || !conflictsList || !conflictCountBadge) return;
   const filter = conflictFilterSelect.value;
   const items = SAMPLE_CONFLICTS.filter((c) => filter === "all" || c.severity === filter);
   conflictCountBadge.textContent = `${items.length} conflict${items.length === 1 ? "" : "s"}`;
-  conflictsList.innerHTML = items.map((c) => `
-    <div class="conflict-card ${c.severity}">
-      <span class="prio-pill ${c.severity === "high" ? "prio-high" : "prio-med"}">${escapeHtml(c.score)}</span>
-      <h4>${escapeHtml(c.title)}</h4>
-      <p class="conflict-claim"><strong>Paper A:</strong> ${escapeHtml(c.paperA)}</p>
-      <p class="conflict-claim"><strong>Paper B:</strong> ${escapeHtml(c.paperB)}</p>
-      <p class="conflict-claim"><em>${escapeHtml(c.note)}</em></p>
-    </div>`).join("");
+  conflictsList.innerHTML = items.map((c) => (
+    `<div class="conflict-card ${c.severity}"><span class="prio-pill ${c.severity === "high" ? "prio-high" : "prio-med"}">${escapeHtml(c.score)}</span><h4>${escapeHtml(c.title)}</h4><p class="conflict-claim"><strong>Paper A:</strong> ${escapeHtml(c.paperA)}</p><p class="conflict-claim"><strong>Paper B:</strong> ${escapeHtml(c.paperB)}</p><p class="conflict-claim"><em>${escapeHtml(c.note)}</em></p></div>`
+  )).join("");
 }
 
-/* ================= Interactive SVG Evidence Graph ================= */
 function renderGraph() {
+  if (!graphSvg) return;
   const visibleNodes = GRAPH_NODES.filter((n) => activeGraphFilter === "all" || n.type === activeGraphFilter);
   const visibleIds = new Set(visibleNodes.map((n) => n.id));
   const colors = { paper: "#5b5bf0", method: "#0d9488", dataset: "#d97706", claim: "#10b981" };
@@ -965,12 +977,7 @@ function renderGraph() {
 
   for (const n of visibleNodes) {
     const fill = n.id === "c2" ? "#ef4444" : colors[n.type];
-    svgParts += `
-      <g class="graph-node" data-id="${n.id}" style="cursor:pointer;">
-        <circle cx="${n.x}" cy="${n.y}" r="26" fill="${fill}" opacity="0.16"/>
-        <circle cx="${n.x}" cy="${n.y}" r="18" fill="${fill}" stroke="#ffffff" stroke-width="2.5"/>
-        <text x="${n.x}" y="${n.y + 34}" text-anchor="middle" font-size="11.5" font-weight="700" fill="currentColor">${escapeHtml(n.label)}</text>
-      </g>`;
+    svgParts += `<g class="graph-node" data-id="${n.id}" style="cursor:pointer;"><circle cx="${n.x}" cy="${n.y}" r="26" fill="${fill}" opacity="0.16"/><circle cx="${n.x}" cy="${n.y}" r="18" fill="${fill}" stroke="#ffffff" stroke-width="2.5"/><text x="${n.x}" y="${n.y + 34}" text-anchor="middle" font-size="11.5" font-weight="700" fill="currentColor">${escapeHtml(n.label)}</text></g>`;
   }
 
   graphSvg.innerHTML = svgParts;
@@ -978,21 +985,23 @@ function renderGraph() {
     g.addEventListener("click", () => {
       const node = GRAPH_NODES.find((n) => n.id === g.dataset.id);
       if (!node) return;
-      nodeInspectorTitle.textContent = node.label;
-      nodeInspectorType.textContent = node.type.toUpperCase();
-      nodeInspectorMeta.textContent = node.meta;
+      if (nodeInspectorTitle) nodeInspectorTitle.textContent = node.label;
+      if (nodeInspectorType) nodeInspectorType.textContent = node.type.toUpperCase();
+      if (nodeInspectorMeta) nodeInspectorMeta.textContent = node.meta;
       const connected = GRAPH_EDGES.filter((e) => e.from === node.id || e.to === node.id);
-      nodeInspectorLinks.innerHTML = connected.map((e) => {
-        const otherId = e.from === node.id ? e.to : e.from;
-        const other = GRAPH_NODES.find((x) => x.id === otherId);
-        return `<li><strong>${escapeHtml(e.label)}</strong> &rarr; ${escapeHtml(other ? other.label : otherId)}</li>`;
-      }).join("");
+      if (nodeInspectorLinks) {
+        nodeInspectorLinks.innerHTML = connected.map((e) => {
+          const otherId = e.from === node.id ? e.to : e.from;
+          const other = GRAPH_NODES.find((x) => x.id === otherId);
+          return `<li><strong>${escapeHtml(e.label)}</strong> â†’ ${escapeHtml(other ? other.label : otherId)}</li>`;
+        }).join("");
+      }
     });
   });
 }
 
-/* ================= Analytics & Charts ================= */
 function renderSummaryOptions() {
+  if (!summaryDocSelect) return;
   const prev = summaryDocSelect.value;
   summaryDocSelect.innerHTML = `<option value="all">Cross-Document Summary</option>` +
     documents.map((d) => `<option value="${escapeHtml(d.name)}">${escapeHtml(d.name)}</option>`).join("");
@@ -1003,32 +1012,31 @@ function renderAnalytics() {
   const totalWords = documents.reduce((s, d) => s + d.words, 0);
   const totalChunks = documents.reduce((s, d) => s + d.chunks, 0);
   const avgFk = documents.length ? (documents.reduce((s, d) => s + d.fk, 0) / documents.length).toFixed(1) : "0.0";
-  document.getElementById("kpiDocs").textContent = documents.length;
-  document.getElementById("kpiWords").textContent = totalWords.toLocaleString();
-  document.getElementById("kpiChunks").textContent = totalChunks.toLocaleString();
-  document.getElementById("kpiReadability").textContent = avgFk;
+  const kpiDocs = document.getElementById("kpiDocs");
+  const kpiWords = document.getElementById("kpiWords");
+  const kpiChunks = document.getElementById("kpiChunks");
+  const kpiReadability = document.getElementById("kpiReadability");
+  if (kpiDocs) kpiDocs.textContent = String(documents.length);
+  if (kpiWords) kpiWords.textContent = totalWords.toLocaleString();
+  if (kpiChunks) kpiChunks.textContent = totalChunks.toLocaleString();
+  if (kpiReadability) kpiReadability.textContent = avgFk;
   renderSummary();
-  statsTableBody.innerHTML = documents.length
-    ? documents.map((d) => `
-      <tr>
-        <td><strong>${escapeHtml(d.name)}</strong></td>
-        <td>${d.pages}</td>
-        <td>${d.words.toLocaleString()}</td>
-        <td>${d.avgSent} words</td>
-        <td>${d.fre}</td>
-        <td><span class="grade-pill">${d.fk}</span></td>
-      </tr>`).join("")
-    : `<tr><td colspan="6">No documents loaded.</td></tr>`;
+  if (statsTableBody) {
+    statsTableBody.innerHTML = documents.length
+      ? documents.map((d) => `<tr><td><strong>${escapeHtml(d.name)}</strong></td><td>${d.pages}</td><td>${d.words.toLocaleString()}</td><td>${d.avgSent} words</td><td>${d.fre}</td><td><span class="grade-pill">${d.fk}</span></td></tr>`).join("")
+      : `<tr><td colspan="6">No documents loaded.</td></tr>`;
+  }
   if (isTabActive("analytics")) renderCharts();
 }
 
 function renderSummary() {
+  if (!summaryText) return;
   if (documents.length === 0) {
     summaryText.textContent = "Upload documents on Home to generate a summary.";
     return;
   }
-  const len = summaryLen.value;
-  const sel = summaryDocSelect.value;
+  const len = summaryLen ? summaryLen.value : "medium";
+  const sel = summaryDocSelect ? summaryDocSelect.value : "all";
   const map = {
     short: "The corpus focuses on dense retrieval (DPR), grounded generation (RAG), and long-context positional recall drops.",
     medium: "Lewis et al. (2020) pair dense retrieval with seq2seq generation to cut hallucinations, Karpukhin et al. (2020) introduce dual-encoder BERT retrieval over FAISS, and Liu et al. (2024) show LLMs lose track of mid-context evidence.",
@@ -1036,12 +1044,12 @@ function renderSummary() {
   };
   summaryText.textContent = sel === "all"
     ? map[len]
-    : `Preview ${len} summary for "${sel}". Connect the FastAPI analytics module in Phase 3 for full abstractive synthesis.`;
+    : `Preview ${len} summary for "${sel}".`;
 }
 
 function renderCharts() {
   if (typeof Plotly === "undefined") return;
-  const n = Number(topN.value);
+  const n = topN ? Number(topN.value) : 8;
   const dark = document.documentElement.getAttribute("data-theme") === "dark";
   const fg = dark ? "#e2e8f0" : "#0f172a";
   const grid = dark ? "rgba(148,163,184,0.16)" : "rgba(15,23,42,0.08)";
@@ -1056,8 +1064,8 @@ function renderCharts() {
 
   Plotly.newPlot("keywordChart", [{ type: "bar", orientation: "h", x: kw.map((d) => d[1]), y: kw.map((d) => d[0]), marker: { color: "#5b52f0" } }], { ...base, margin: { t: 10, r: 16, b: 36, l: 158 } }, { responsive: true, displayModeBar: false });
 
-  const mode = topicCount.value;
-  topicChartTitle.textContent = mode === "auto" ? "Topic Clusters (BERTopic)" : `Topic Clusters (K-Means, k=${mode})`;
+  const mode = topicCount ? topicCount.value : "auto";
+  if (topicChartTitle) topicChartTitle.textContent = mode === "auto" ? "Topic Clusters (BERTopic)" : `Topic Clusters (K-Means, k=${mode})`;
   const sets = {
     auto: [["Dense Retrieval", 34], ["RAG Generation", 28], ["Long-Context", 24], ["Evaluation", 14]],
     "3": [["Retrieval & FAISS", 41], ["Grounded QA", 33], ["Long-Context", 26]],
@@ -1073,19 +1081,21 @@ function renderCharts() {
   Plotly.newPlot("sentimentChart", [{ type: "pie", hole: 0.54, labels: ["Technical (Neutral)", "Positive Findings", "Limitations"], values: [68, 21, 11], marker: { colors: ["#5b52f0", "#10b981", "#f43f5e"] }, textfont: { color: "#fff" } }], { ...base, margin: { t: 10, r: 10, b: 10, l: 10 }, showlegend: true, legend: { orientation: "h", y: -0.05, font: { color: fg } } }, { responsive: true, displayModeBar: false });
 }
 
-/* ================= Evaluation & History ================= */
 function renderEvalStats() {
   const total = queryHistory.length;
-  document.getElementById("evalTotalQueries").textContent = String(total);
+  const totalEl = document.getElementById("evalTotalQueries");
+  const abstainEl = document.getElementById("evalAbstainRate");
+  const avgEl = document.getElementById("evalAvgConf");
+  if (totalEl) totalEl.textContent = String(total);
   if (total === 0) {
-    document.getElementById("evalAbstainRate").textContent = "0%";
-    document.getElementById("evalAvgConf").textContent = "—";
+    if (abstainEl) abstainEl.textContent = "0%";
+    if (avgEl) avgEl.textContent = "-";
     return;
   }
   const abstained = queryHistory.filter((h) => h.abstained).length;
   const avgConf = Math.round((queryHistory.reduce((s, h) => s + (h.confidence || 0), 0) / total) * 100);
-  document.getElementById("evalAbstainRate").textContent = `${Math.round((abstained / total) * 100)}%`;
-  document.getElementById("evalAvgConf").textContent = `${avgConf}%`;
+  if (abstainEl) abstainEl.textContent = `${Math.round((abstained / total) * 100)}%`;
+  if (avgEl) avgEl.textContent = `${avgConf}%`;
 }
 
 function renderEvalChart() {
@@ -1117,39 +1127,34 @@ function resizePlots() {
 }
 
 function handleExportAnalytics() {
-  downloadJson({ generatedAt: new Date().toISOString(), documents: documents.map(({ rawFile, textContent, ...r }) => r), summary: summaryText.textContent }, "mq_analytics_report.json");
+  downloadJson({
+    generatedAt: new Date().toISOString(),
+    documents: documents.map((d) => ({ name: d.name, pages: d.pages, words: d.words, chunks: d.chunks, fre: d.fre, fk: d.fk })),
+    summary: summaryText ? summaryText.textContent : ""
+  }, "mq_analytics_report.json");
   showToast("Analytics exported as JSON.", "success");
 }
 
 function loadHistory() {
-  try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch { return []; }
+  try { return JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]"); } catch (e) { return []; }
 }
 
 function saveHistory() {
-  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(queryHistory.slice(0, 30))); } catch { /* ignore */ }
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(queryHistory.slice(0, 30))); } catch (e) { /* ignore */ }
 }
 
 function renderHistory() {
-  historyCountBadge.textContent = String(queryHistory.length);
-  const f = (historySearch.value || "").trim().toLowerCase();
+  if (historyCountBadge) historyCountBadge.textContent = String(queryHistory.length);
+  if (!historyList) return;
+  const f = historySearch ? (historySearch.value || "").trim().toLowerCase() : "";
   const filtered = queryHistory.map((item, idx) => ({ item, idx })).filter(({ item }) => !f || item.question.toLowerCase().includes(f) || item.answer.toLowerCase().includes(f));
   if (filtered.length === 0) {
-    historyList.innerHTML = `<div class="empty-state">No saved queries yet. Ask a question from Home or Q&amp;A!</div>`;
+    historyList.innerHTML = `<div class="empty-state">No saved queries yet. Ask a question from Home or Q&A!</div>`;
     return;
   }
-  historyList.innerHTML = filtered.map(({ item, idx }) => `
-    <div class="history-card">
-      <div class="history-top">
-        <span>${escapeHtml(item.time)} ${item.latencyMs ? `• ${(item.latencyMs / 1000).toFixed(2)}s` : ""}</span>
-        <div class="history-actions">
-          <span class="conf-badge${item.abstained ? " low" : ""}">${item.abstained ? "Abstained" : `${Math.round((item.confidence || 0) * 100)}%`}</span>
-          <button type="button" class="btn-soft rerun-btn" data-index="${idx}">Re-run</button>
-          <button type="button" class="remove-btn delete-history-btn" data-index="${idx}">&times;</button>
-        </div>
-      </div>
-      <div class="history-q">${escapeHtml(item.question)}</div>
-      <div class="history-a">${escapeHtml(item.answer)}</div>
-    </div>`).join("");
+  historyList.innerHTML = filtered.map(({ item, idx }) => (
+    `<div class="history-card"><div class="history-top"><span>${escapeHtml(item.time)} ${item.latencyMs ? `â€¢ ${(item.latencyMs / 1000).toFixed(2)}s` : ""}</span><div class="history-actions"><span class="conf-badge${item.abstained ? " low" : ""}">${item.abstained ? "Abstained" : `${Math.round((item.confidence || 0) * 100)}%`}</span><button type="button" class="btn-soft rerun-btn" data-index="${idx}">Re-run</button><button type="button" class="remove-btn delete-history-btn" data-index="${idx}">Ã—</button></div></div><div class="history-q">${escapeHtml(item.question)}</div><div class="history-a">${escapeHtml(item.answer)}</div></div>`
+  )).join("");
 }
 
 function downloadJson(obj, filename) {
@@ -1163,37 +1168,42 @@ function downloadJson(obj, filename) {
 
 async function copyToClipboard(text) {
   try { await navigator.clipboard.writeText(text); return true; }
-  catch { return false; }
+  catch (e) { return false; }
 }
 
-function showToast(msg, type = "info") {
+function showToast(msg, type) {
+  if (!toastContainer) return;
   const el = document.createElement("div");
-  el.className = `toast ${type}`;
+  el.className = `toast ${type || "info"}`;
   el.textContent = msg;
   toastContainer.appendChild(el);
   setTimeout(() => { el.style.opacity = "0"; setTimeout(() => el.remove(), 220); }, 2600);
 }
 
 function escapeHtml(str) {
-  return String(str).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+  return String(str)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
 }
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
 }
-/* ================= VOICE MODULE & DOCUMENT DOWNLOAD ================= */
+
 (() => {
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   let activeRecognition = null;
   let currentSpeakingBtn = null;
 
-  function showToastSafe(msg, type = "success") {
-    if (typeof showToast === "function") return showToast(msg, type);
-    console.log(`[${type}] ${msg}`);
+  function showToastSafe(msg, type) {
+    if (typeof showToast === "function") return showToast(msg, type || "success");
+    console.log(msg);
   }
 
-  // 1) Speech-to-Text (Mic)
-  function wireMic(btnId, inputId, autoSubmitFormId = null) {
+  function wireMic(btnId, inputId, autoSubmitFormId) {
     const btn = document.getElementById(btnId);
     const input = document.getElementById(inputId);
     if (!btn || !input) return;
@@ -1237,7 +1247,8 @@ function sleep(ms) {
         btn.classList.remove("listening");
         activeRecognition = null;
         if (autoSubmitFormId && input.value.trim()) {
-          document.getElementById(autoSubmitFormId)?.requestSubmit();
+          const form = document.getElementById(autoSubmitFormId);
+          if (form) form.requestSubmit();
         }
       };
       rec.start();
@@ -1247,14 +1258,13 @@ function sleep(ms) {
   wireMic("heroMicBtn", "heroAskInput", "heroAskForm");
   wireMic("qaMicBtn", "questionInput", null);
 
-  // 2) Text-to-Speech (Read Aloud on every Q&A answer)
   function attachListenButtons() {
     document.querySelectorAll(".msg-assistant .answer-meta").forEach((meta) => {
       if (meta.querySelector(".listen-btn")) return;
       const btn = document.createElement("button");
       btn.type = "button";
       btn.className = "listen-btn";
-      btn.textContent = "🔊 Listen";
+      btn.textContent = "Listen";
       btn.addEventListener("click", () => {
         if (!("speechSynthesis" in window)) {
           showToastSafe("Text-to-Speech not supported in this browser.", "warn");
@@ -1263,29 +1273,31 @@ function sleep(ms) {
         if (currentSpeakingBtn === btn) {
           window.speechSynthesis.cancel();
           btn.classList.remove("speaking");
-          btn.textContent = "🔊 Listen";
+          btn.textContent = "Listen";
           currentSpeakingBtn = null;
           return;
         }
         window.speechSynthesis.cancel();
         if (currentSpeakingBtn) {
           currentSpeakingBtn.classList.remove("speaking");
-          currentSpeakingBtn.textContent = "🔊 Listen";
+          currentSpeakingBtn.textContent = "Listen";
         }
         const bodyClone = meta.closest(".msg-body").cloneNode(true);
-        bodyClone.querySelector(".answer-meta")?.remove();
-        bodyClone.querySelector(".citations")?.remove();
+        const am = bodyClone.querySelector(".answer-meta");
+        const cit = bodyClone.querySelector(".citations");
+        if (am) am.remove();
+        if (cit) cit.remove();
         const utter = new SpeechSynthesisUtterance(bodyClone.innerText.trim());
         utter.lang = "en-IN";
         utter.rate = 1.0;
         utter.onend = () => {
           btn.classList.remove("speaking");
-          btn.textContent = "🔊 Listen";
+          btn.textContent = "Listen";
           currentSpeakingBtn = null;
         };
         currentSpeakingBtn = btn;
         btn.classList.add("speaking");
-        btn.textContent = "⏹ Stop";
+        btn.textContent = "Stop";
         window.speechSynthesis.speak(utter);
       });
       const copyBtn = meta.querySelector(".copy-msg-btn");
@@ -1294,26 +1306,23 @@ function sleep(ms) {
     });
   }
 
-  // 3) Document Download Button on every file row
   function downloadUploadedDoc(fileName) {
-    // Check in-memory uploaded File object first (if app.js exposes state/files)
-    const rawList = (typeof state !== "undefined" && state.files) ? state.files : [];
-    const match = rawList.find((f) => (f.name || f.filename) === fileName);
-    if (match instanceof File || (match && match.file instanceof File)) {
-      const fileObj = match instanceof File ? match : match.file;
-      const url = URL.createObjectURL(fileObj);
+    const match = (typeof documents !== "undefined" ? documents : []).find(
+      (d) => d.name === fileName && d.rawFile instanceof File
+    );
+    if (match) {
+      const url = URL.createObjectURL(match.rawFile);
       const a = document.createElement("a");
       a.href = url;
-      a.download = fileName;
+      a.download = match.name;
       document.body.appendChild(a);
       a.click();
       a.remove();
-      URL.revokeObjectURL(url);
-      showToastSafe(`Downloaded ${fileName}`, "success");
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToastSafe(`Downloaded ${match.name}`, "success");
       return;
     }
 
-    // Fallback: download from FastAPI backend if available
     const apiBase = (typeof API_BASE !== "undefined") ? API_BASE : "http://127.0.0.1:8000";
     fetch(`${apiBase}/documents/${encodeURIComponent(fileName)}`)
       .then((res) => {
@@ -1328,7 +1337,7 @@ function sleep(ms) {
         document.body.appendChild(a);
         a.click();
         a.remove();
-        URL.revokeObjectURL(url);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
         showToastSafe(`Downloaded ${fileName}`, "success");
       })
       .catch(() => {
@@ -1357,17 +1366,16 @@ function sleep(ms) {
     });
   }
 
-  // Watch DOM updates so buttons appear on newly added messages & uploaded files
   const chatBox = document.getElementById("chatMessages");
   if (chatBox) new MutationObserver(attachListenButtons).observe(chatBox, { childList: true, subtree: true });
 
-  const fileList = document.getElementById("fileList");
-  if (fileList) new MutationObserver(attachDownloadButtons).observe(fileList, { childList: true, subtree: true });
+  const fileListEl = document.getElementById("fileList");
+  if (fileListEl) new MutationObserver(attachDownloadButtons).observe(fileListEl, { childList: true, subtree: true });
 
   attachListenButtons();
   attachDownloadButtons();
 })();
-/* ================= AUTO QUIZ GENERATOR ================= */
+
 (() => {
   const FALLBACK_QUIZ = [
     {
@@ -1423,7 +1431,7 @@ function sleep(ms) {
         "To encrypt the vector database"
       ],
       answer: 1,
-      explanation: "Overlap ensures key ideas aren't cut in half between consecutive chunks."
+      explanation: "Overlap ensures key ideas are not cut in half between consecutive chunks."
     }
   ];
 
@@ -1440,18 +1448,14 @@ function sleep(ms) {
   function renderQuiz(questions) {
     currentQuestions = questions;
     score = 0;
-    scoreVal.textContent = "0";
-    totalVal.textContent = String(questions.length);
+    if (scoreVal) scoreVal.textContent = "0";
+    if (totalVal) totalVal.textContent = String(questions.length);
     quizList.innerHTML = "";
 
     questions.forEach((item, idx) => {
       const card = document.createElement("div");
       card.className = "quiz-card";
-      card.innerHTML = `
-        <div class="quiz-q">${idx + 1}. ${item.question}</div>
-        <div class="quiz-options"></div>
-        <div class="quiz-exp"></div>
-      `;
+      card.innerHTML = `<div class="quiz-q">${idx + 1}. ${item.question}</div><div class="quiz-options"></div><div class="quiz-exp"></div>`;
       const optsWrap = card.querySelector(".quiz-options");
       const expEl = card.querySelector(".quiz-exp");
 
@@ -1462,14 +1466,14 @@ function sleep(ms) {
         btn.textContent = optText;
         btn.addEventListener("click", () => {
           const allBtns = optsWrap.querySelectorAll(".quiz-opt");
-          allBtns.forEach((b) => (b.disabled = true));
+          allBtns.forEach((b) => { b.disabled = true; });
           if (oIdx === item.answer) {
             btn.classList.add("correct");
             score++;
-            scoreVal.textContent = String(score);
+            if (scoreVal) scoreVal.textContent = String(score);
           } else {
             btn.classList.add("wrong");
-            allBtns[item.answer]?.classList.add("correct");
+            if (allBtns[item.answer]) allBtns[item.answer].classList.add("correct");
           }
           expEl.textContent = item.explanation;
           expEl.classList.add("show");
@@ -1482,8 +1486,10 @@ function sleep(ms) {
   }
 
   async function loadQuiz() {
-    const count = Number(document.getElementById("quizCount")?.value || 5);
-    const difficulty = document.getElementById("quizDifficulty")?.value || "medium";
+    const countEl = document.getElementById("quizCount");
+    const diffEl = document.getElementById("quizDifficulty");
+    const count = countEl ? Number(countEl.value) : 5;
+    const difficulty = diffEl ? diffEl.value : "medium";
     const apiBase = (typeof API_BASE !== "undefined") ? API_BASE : "http://127.0.0.1:8000";
     genBtn.disabled = true;
     genBtn.textContent = "Generating...";
@@ -1496,7 +1502,7 @@ function sleep(ms) {
       if (!res.ok) throw new Error("API unavailable");
       const data = await res.json();
       renderQuiz(data.questions || FALLBACK_QUIZ.slice(0, count));
-    } catch {
+    } catch (e) {
       renderQuiz(FALLBACK_QUIZ.slice(0, count));
     } finally {
       genBtn.disabled = false;
@@ -1505,16 +1511,16 @@ function sleep(ms) {
   }
 
   genBtn.addEventListener("click", loadQuiz);
-  retryBtn?.addEventListener("click", () => renderQuiz(currentQuestions.length ? currentQuestions : FALLBACK_QUIZ));
+  if (retryBtn) retryBtn.addEventListener("click", () => renderQuiz(currentQuestions.length ? currentQuestions : FALLBACK_QUIZ));
   renderQuiz(FALLBACK_QUIZ);
 })();
-/* ================= LIVE DOCUMENT ANALYSIS ================= */
+
 (() => {
   const refreshBtn = document.getElementById("runAnalyticsBtn");
   const kpiDocs = document.getElementById("kpiDocs");
   const kpiWords = document.getElementById("kpiWords");
   const kpiRead = document.getElementById("kpiReadability");
-  const summaryText = document.getElementById("summaryText");
+  const summaryTextEl = document.getElementById("summaryText");
   const statsBody = document.getElementById("statsTableBody");
 
   async function runLiveAnalysis() {
@@ -1527,95 +1533,23 @@ function sleep(ms) {
       if (kpiDocs) kpiDocs.textContent = String(data.total_docs);
       if (kpiWords) kpiWords.textContent = Number(data.total_words).toLocaleString();
       if (kpiRead) kpiRead.textContent = String(data.avg_fk_grade);
-      if (summaryText && data.summary) summaryText.textContent = data.summary;
+      if (summaryTextEl && data.summary) summaryTextEl.textContent = data.summary;
 
       if (statsBody && Array.isArray(data.stats)) {
         statsBody.innerHTML = data.stats
-          .map(
-            (s) => `
-            <tr>
-              <td><strong>${s.document}</strong></td>
-              <td>${s.pages}</td>
-              <td>${s.words}</td>
-              <td>${s.avg_sentence} words</td>
-              <td>${s.flesch_ease}</td>
-              <td><span class="grade-pill">Grade ${s.fk_grade}</span></td>
-            </tr>`
-          )
+          .map((s) => `<tr><td><strong>${s.document}</strong></td><td>${s.pages}</td><td>${s.words}</td><td>${s.avg_sentence} words</td><td>${s.flesch_ease}</td><td><span class="grade-pill">Grade ${s.fk_grade}</span></td></tr>`)
           .join("");
       }
 
       if (typeof showToast === "function") {
         showToast("Document analysis updated from FastAPI.", "success");
       }
-    } catch {
+    } catch (e) {
       if (typeof showToast === "function") {
-        showToast("Backend offline — showing sample analytics.", "warn");
+        showToast("Backend offline â€” showing sample analytics.", "warn");
       }
     }
   }
 
-  refreshBtn?.addEventListener("click", runLiveAnalysis);
-})();
-/* ================= INSTANT DOWNLOAD + DEBUG CHECK ================= */
-(() => {
-  window.__mqUploadedFiles = window.__mqUploadedFiles || new Map();
-
-  function trackFiles(fileList) {
-    if (!fileList) return;
-    Array.from(fileList).forEach((f) => {
-      window.__mqUploadedFiles.set(f.name.trim(), f);
-    });
-  }
-
-  // Capture Browse & Drag-Drop files in capture phase so nothing clears them
-  document.addEventListener("change", (e) => {
-    if (e.target && e.target.id === "fileInput") trackFiles(e.target.files);
-  }, true);
-
-  document.addEventListener("drop", (e) => {
-    if (e.target && e.target.closest("#dropZone")) trackFiles(e.dataTransfer?.files);
-  }, true);
-
-  // Intercept Download click
-  document.addEventListener("click", (e) => {
-    const btn = e.target.closest(".download-btn");
-    if (!btn) return;
-
-    const item = btn.closest(".file-item");
-    // Grab clean filename from row (ignores page/chunk subtitles)
-    const rawText =
-      btn.dataset.file ||
-      btn.dataset.filename ||
-      item?.querySelector(".file-name, strong, span")?.textContent ||
-      "";
-    const filename = rawText.trim();
-
-    // Find matching file in memory (exact or partial match)
-    let localFile = window.__mqUploadedFiles.get(filename);
-    if (!localFile) {
-      for (const [key, val] of window.__mqUploadedFiles.entries()) {
-        if (filename.includes(key) || key.includes(filename)) {
-          localFile = val;
-          break;
-        }
-      }
-    }
-
-    if (localFile) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      const url = URL.createObjectURL(localFile);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = localFile.name;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      if (typeof showToast === "function") {
-        showToast(`Downloaded ${localFile.name}`, "success");
-      }
-    }
-  }, true);
+  if (refreshBtn) refreshBtn.addEventListener("click", runLiveAnalysis);
 })();

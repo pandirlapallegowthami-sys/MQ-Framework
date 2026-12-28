@@ -1,13 +1,16 @@
-import os
 import math
-from pathlib import Path
+import os
+import random
 import re
+from collections import Counter
+from pathlib import Path
 from typing import List
 
 from docx import Document as DocxDocument
 import faiss
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 import numpy as np
 from pydantic import BaseModel
 import pymupdf
@@ -16,7 +19,9 @@ from sentence_transformers import CrossEncoder, SentenceTransformer
 from auth import router as auth_router
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-UPLOAD_DIR = BASE_DIR / "data" / "uploads"
+DATA_DIR = BASE_DIR / "data"
+UPLOAD_DIR = DATA_DIR / "uploads"
+DATA_DIR.mkdir(parents=True, exist_ok=True)
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 EMBED_MODEL_NAME = "all-MiniLM-L6-v2"
@@ -144,6 +149,11 @@ class AskRequest(BaseModel):
     top_k: int = 5
 
 
+class QuizRequest(BaseModel):
+    count: int = 5
+    difficulty: str = "medium"
+
+
 @app.get("/")
 def root():
     return {
@@ -162,12 +172,47 @@ def health():
     }
 
 
+# Returns indexed docs + any saved files from data/uploads/ (survives refresh/restart)
 @app.get("/documents")
 def list_documents():
+    known_names = {d["name"] for d in doc_stats}
+    merged_docs = list(doc_stats)
+
+    if UPLOAD_DIR.exists():
+        for fpath in sorted(UPLOAD_DIR.iterdir()):
+            if fpath.is_file() and fpath.name not in known_names:
+                merged_docs.append(
+                    {
+                        "name": fpath.name,
+                        "size": fpath.stat().st_size,
+                        "pages": 0,
+                        "words": 0,
+                        "chunks": 0,
+                    }
+                )
+
     return {
-        "documents": doc_stats,
+        "documents": merged_docs,
         "total_chunks": len(chunks),
     }
+
+
+# Download Document Endpoint: searches data/uploads/ FIRST, then data/
+@app.get("/documents/{filename}")
+def download_document(filename: str):
+    safe_name = os.path.basename(filename)
+    for folder in (UPLOAD_DIR, DATA_DIR):
+        file_path = folder / safe_name
+        if file_path.is_file():
+            return FileResponse(
+                path=str(file_path),
+                filename=safe_name,
+                media_type="application/octet-stream",
+            )
+    raise HTTPException(
+        status_code=404,
+        detail=f"File '{safe_name}' not found in data/uploads or data folder.",
+    )
 
 
 @app.post("/upload")
@@ -311,12 +356,7 @@ def ask_question(payload: AskRequest):
         "confidence": confidence,
         "citations": citations,
     }
-import random
-from pydantic import BaseModel
 
-class QuizRequest(BaseModel):
-    count: int = 5
-    difficulty: str = "medium"
 
 SAMPLE_QUIZ = [
     {
@@ -325,10 +365,10 @@ SAMPLE_QUIZ = [
             "By increasing the model's parameter count during inference",
             "By grounding generated answers in retrieved external document passages",
             "By removing the attention mechanism from the transformer",
-            "By training exclusively on synthetic dialogue data"
+            "By training exclusively on synthetic dialogue data",
         ],
         "answer": 1,
-        "explanation": "RAG retrieves relevant passages from an external corpus and supplies them as context so the generator cites factual evidence instead of guessing."
+        "explanation": "RAG retrieves relevant passages from an external corpus and supplies them as context so the generator cites factual evidence instead of guessing.",
     },
     {
         "question": "What does DPR (Dense Passage Retrieval) use to encode questions and passages?",
@@ -336,10 +376,10 @@ SAMPLE_QUIZ = [
             "A single TF-IDF matrix",
             "A dual-encoder BERT architecture producing dense vectors",
             "A rule-based regex matcher",
-            "A K-Means centroid table"
+            "A K-Means centroid table",
         ],
         "answer": 1,
-        "explanation": "DPR uses two separate BERT encoders (one for questions, one for passages) trained to maximize inner-product similarity for relevant pairs."
+        "explanation": "DPR uses two separate BERT encoders (one for questions, one for passages) trained to maximize inner-product similarity for relevant pairs.",
     },
     {
         "question": "What is the 'Lost in the Middle' phenomenon in long-context LLMs?",
@@ -347,10 +387,10 @@ SAMPLE_QUIZ = [
             "Models lose formatting tokens at the end of a prompt",
             "Models retrieve information well at the start and end of context, but struggle in the middle",
             "Models cannot process more than 512 tokens total",
-            "Models skip the first sentence of every PDF"
+            "Models skip the first sentence of every PDF",
         ],
         "answer": 1,
-        "explanation": "Liu et al. (2024) showed a U-shaped performance curve: LLMs recall facts placed near the beginning or end far better than those buried in the middle."
+        "explanation": "Liu et al. (2024) showed a U-shaped performance curve: LLMs recall facts placed near the beginning or end far better than those buried in the middle.",
     },
     {
         "question": "Which metric measures how early the first relevant document appears in ranked retrieval results?",
@@ -358,10 +398,10 @@ SAMPLE_QUIZ = [
             "Flesch Reading Ease",
             "Mean Reciprocal Rank (MRR)",
             "Cosine Distance Variance",
-            "Token Perplexity"
+            "Token Perplexity",
         ],
         "answer": 1,
-        "explanation": "MRR averages 1/rank of the first relevant passage across queries; higher MRR means relevant evidence appears closer to the top."
+        "explanation": "MRR averages 1/rank of the first relevant passage across queries; higher MRR means relevant evidence appears closer to the top.",
     },
     {
         "question": "Why is chunk overlap commonly used when splitting research PDFs for RAG?",
@@ -369,12 +409,13 @@ SAMPLE_QUIZ = [
             "To double the GPU memory usage",
             "To preserve context and sentences that span across chunk boundaries",
             "To remove duplicate headers from the PDF",
-            "To encrypt the vector database"
+            "To encrypt the vector database",
         ],
         "answer": 1,
-        "explanation": "Adding overlap (e.g., 50 words) ensures key ideas aren't cut in half between consecutive chunks, improving retrieval recall."
-    }
+        "explanation": "Adding overlap (e.g., 50 words) ensures key ideas aren't cut in half between consecutive chunks, improving retrieval recall.",
+    },
 ]
+
 
 @app.post("/quiz")
 def generate_quiz(req: QuizRequest):
@@ -383,17 +424,17 @@ def generate_quiz(req: QuizRequest):
     return {
         "difficulty": req.difficulty,
         "count": len(questions),
-        "questions": questions
+        "questions": questions,
     }
-import re
-from collections import Counter
+
 
 STOPWORDS = {
     "the", "and", "for", "that", "this", "with", "are", "from", "was", "were",
     "have", "has", "had", "not", "but", "can", "will", "into", "their", "they",
     "more", "than", "also", "such", "when", "which", "using", "used", "based",
-    "between", "model", "models", "paper", "results", "data", "show", "shown"
+    "between", "model", "models", "paper", "results", "data", "show", "shown",
 }
+
 
 def compute_readability(text: str):
     words = re.findall(r"[A-Za-z0-9]+", text)
@@ -413,14 +454,13 @@ def compute_readability(text: str):
         "fk_grade": max(1.0, fk_grade),
     }
 
+
 @app.post("/analyze")
 def analyze_documents():
-    # Uses in-memory chunks/docs if available, otherwise falls back to sample text
-    raw_chunks = globals().get("CHUNKS", []) or globals().get("documents", [])
+    # Uses indexed in-memory chunks if available, otherwise falls back to sample text
     doc_texts = {}
-
-    for c in raw_chunks:
-        name = c.get("source") or c.get("doc") or c.get("filename") or "Uploaded_Document.pdf"
+    for c in chunks:
+        name = c.get("doc") or c.get("source") or c.get("filename") or "Uploaded_Document.pdf"
         txt = c.get("text") or c.get("content") or ""
         doc_texts[name] = doc_texts.get(name, "") + " " + txt
 
@@ -454,16 +494,17 @@ def analyze_documents():
         r = compute_readability(txt)
         total_words += r["words"]
         total_grade += r["fk_grade"]
-        stats.append({
-            "document": name,
-            "pages": max(1, round(r["words"] / 350)),
-            "words": r["words"],
-            "avg_sentence": r["avg_sentence"],
-            "flesch_ease": r["flesch_ease"],
-            "fk_grade": r["fk_grade"],
-        })
+        stats.append(
+            {
+                "document": name,
+                "pages": max(1, round(r["words"] / 350)),
+                "words": r["words"],
+                "avg_sentence": r["avg_sentence"],
+                "flesch_ease": r["flesch_ease"],
+                "fk_grade": r["fk_grade"],
+            }
+        )
 
-    # Simple tone/sentiment split
     pos_hits = len(re.findall(r"\b(improve|improves|outperform|accurate|high|best|effective|reduce|reduces)\b", all_text, re.I))
     neg_hits = len(re.findall(r"\b(limit|limitation|drop|drops|hallucination|error|struggle|conflict|fail)\b", all_text, re.I))
     neu_hits = max(1, len(re.findall(r"[.!?]+", all_text)) - (pos_hits + neg_hits))
@@ -480,27 +521,8 @@ def analyze_documents():
         "sentiment": {"positive": pos_hits, "neutral": neu_hits, "critical": neg_hits},
         "stats": stats,
     }
-    import os
-from fastapi import HTTPException
-from fastapi.responses import FileResponse
-
-# Directory where uploaded documents are stored (matches your existing data/ folder)
-import os
-DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "data")
-os.makedirs(DATA_DIR, exist_ok=True)
 
 
-# 1) Document Download Endpoint (GET /documents/{filename})
-@app.get("/documents/{filename}")
-def download_document(filename: str):
-    safe_name = os.path.basename(filename)
-    file_path = os.path.join(DATA_DIR, safe_name)
-    if not os.path.exists(file_path):
-        raise HTTPException(status_code=404, detail=f"File '{safe_name}' not found in data folder.")
-    return FileResponse(path=file_path, filename=safe_name, media_type="application/octet-stream")
-
-
-# 2) Smart Research Comparison Matrix (GET /matrix)
 @app.get("/matrix")
 def get_comparison_matrix():
     return {
@@ -511,7 +533,7 @@ def get_comparison_matrix():
                 "dataset": "Natural Questions, TriviaQA, WebQuestions",
                 "model": "RAG-Sequence & RAG-Token (BART-large + DPR)",
                 "results": "44.5 EM on NQ; reduces factual hallucinations",
-                "limitations": "Higher retrieval latency; fixed static index"
+                "limitations": "Higher retrieval latency; fixed static index",
             },
             {
                 "paper": "DPR_Paper_Karpukhin2020.pdf",
@@ -519,7 +541,7 @@ def get_comparison_matrix():
                 "dataset": "NQ, TriviaQA, SQuAD, WebQ",
                 "model": "BERT-base dual encoders + FAISS",
                 "results": "78.4% Top-20 accuracy on NQ (outperforms BM25)",
-                "limitations": "Sensitive to domain shift & multi-hop reasoning"
+                "limitations": "Sensitive to domain shift & multi-hop reasoning",
             },
             {
                 "paper": "Lost_in_Middle_Liu2024.pdf",
@@ -527,13 +549,12 @@ def get_comparison_matrix():
                 "dataset": "Multi-doc QA & KV Retrieval benchmarks",
                 "model": "Long-context LLMs (GPT-3.5-Turbo, Claude, MPT)",
                 "results": "U-shaped recall curve; sharp drop in middle context",
-                "limitations": "Evaluated mainly on English synthetic/QA prompts"
-            }
+                "limitations": "Evaluated mainly on English synthetic/QA prompts",
+            },
         ]
     }
 
 
-# 3) Cross-Paper Conflict Detection (GET /conflicts)
 @app.get("/conflicts")
 def get_conflicts():
     return {
@@ -546,7 +567,7 @@ def get_conflicts():
                 "paper_a": "RAG_Paper_Lewis2020.pdf",
                 "claim_a": "RAG achieves strong accuracy gains with manageable overhead using MIPS.",
                 "paper_b": "DPR_Paper_Karpukhin2020.pdf",
-                "claim_b": "Dense retrieval requires significant index memory and tuning for real-time speed."
+                "claim_b": "Dense retrieval requires significant index memory and tuning for real-time speed.",
             },
             {
                 "id": "c2",
@@ -555,13 +576,12 @@ def get_conflicts():
                 "paper_a": "RAG_Paper_Lewis2020.pdf",
                 "claim_a": "Supplying multiple top-K passages consistently improves answer grounding.",
                 "paper_b": "Lost_in_Middle_Liu2024.pdf",
-                "claim_b": "Adding more passages hurts recall when key evidence falls in the middle of the prompt."
-            }
-        ]
+                "claim_b": "Adding more passages hurts recall when key evidence falls in the middle of the prompt.",
+            },
+        ],
     }
 
 
-# 4) Research Evidence Graph (GET /graph)
 @app.get("/graph")
 def get_evidence_graph():
     return {
@@ -571,7 +591,7 @@ def get_evidence_graph():
             {"id": "p3", "label": "Lost in Middle (2024)", "type": "paper"},
             {"id": "m1", "label": "Dense Retrieval", "type": "method"},
             {"id": "m2", "label": "BART Generator", "type": "method"},
-            {"id": "d1", "label": "Natural Questions", "type": "dataset"}
+            {"id": "d1", "label": "Natural Questions", "type": "dataset"},
         ],
         "edges": [
             {"source": "p1", "target": "m1", "relation": "supports"},
@@ -579,6 +599,6 @@ def get_evidence_graph():
             {"source": "p2", "target": "m1", "relation": "supports"},
             {"source": "p1", "target": "d1", "relation": "supports"},
             {"source": "p2", "target": "d1", "relation": "supports"},
-            {"source": "p3", "target": "p1", "relation": "contradicts"}
-        ]
+            {"source": "p3", "target": "p1", "relation": "contradicts"},
+        ],
     }
