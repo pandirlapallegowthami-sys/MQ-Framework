@@ -10,7 +10,7 @@ from typing import List, Optional
 from deep_translator import GoogleTranslator
 from docx import Document as DocxDocument
 import faiss
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
 from langdetect import LangDetectException, detect
@@ -19,22 +19,24 @@ from pydantic import BaseModel
 import pymupdf
 from sentence_transformers import CrossEncoder, SentenceTransformer
 
-from auth import router as auth_router
+from auth import _extract_bearer, _get_user_by_token, router as auth_router
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
-UPLOAD_DIR = DATA_DIR / "uploads"
-FAISS_DIR = DATA_DIR / "faiss_index"
+USERS_DIR = DATA_DIR / "users"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
-FAISS_DIR.mkdir(parents=True, exist_ok=True)
-
-INDEX_PATH = FAISS_DIR / "index.faiss"
-META_PATH = FAISS_DIR / "metadata.json"
+USERS_DIR.mkdir(parents=True, exist_ok=True)
 
 EMBED_MODEL_NAME = "all-MiniLM-L6-v2"
 RERANK_MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 ABSTENTION_THRESHOLD = 0.15
+
+STOPWORDS = {
+    "the", "and", "for", "that", "this", "with", "are", "from", "was", "were",
+    "have", "has", "had", "not", "but", "can", "will", "into", "their", "they",
+    "more", "than", "also", "such", "when", "which", "using", "used", "based",
+    "between", "model", "models", "paper", "results", "data", "show", "shown",
+}
 
 app = FastAPI(title="Multi-Document QA & Text Analytics API")
 
@@ -49,12 +51,12 @@ app.add_middleware(
 # Register /auth/register, /auth/login, /auth/me, /auth/logout
 app.include_router(auth_router)
 
-# Lazy-loaded models and FAISS index
+# Lazy-loaded models (shared across users to save RAM)
 _embed_model: SentenceTransformer | None = None
 _reranker: CrossEncoder | None = None
-index: faiss.IndexFlatIP | None = None
-chunks: list[dict] = []
-doc_stats: list[dict] = []
+
+# In-memory cache of per-user FAISS state: { user_id: (index, chunks, doc_stats) }
+_user_store: dict[int, tuple[Optional[faiss.IndexFlatIP], list[dict], list[dict]]] = {}
 
 
 def get_embed_model() -> SentenceTransformer:
@@ -71,38 +73,66 @@ def get_reranker() -> CrossEncoder:
     return _reranker
 
 
-def save_persisted_index():
-    if index is not None and chunks:
-        faiss.write_index(index, str(INDEX_PATH))
-        META_PATH.write_text(
-            json.dumps({"chunks": chunks, "doc_stats": doc_stats}, ensure_ascii=False),
+def get_current_user_id(authorization: Optional[str]) -> int:
+    token = _extract_bearer(authorization)
+    user = _get_user_by_token(token)
+    if not user:
+        raise HTTPException(
+            status_code=401,
+            detail="Please log in to access your documents.",
+        )
+    return int(user["id"])
+
+
+def get_user_paths(user_id: int) -> tuple[Path, Path, Path]:
+    base = USERS_DIR / str(user_id)
+    upload_dir = base / "uploads"
+    faiss_dir = base / "faiss_index"
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    faiss_dir.mkdir(parents=True, exist_ok=True)
+    return upload_dir, faiss_dir / "index.faiss", faiss_dir / "metadata.json"
+
+
+def load_user_state(user_id: int):
+    if user_id in _user_store:
+        return _user_store[user_id]
+
+    _, index_path, meta_path = get_user_paths(user_id)
+    if index_path.is_file() and meta_path.is_file():
+        try:
+            data = json.loads(meta_path.read_text(encoding="utf-8"))
+            loaded_chunks = data.get("chunks", [])
+            loaded_stats = data.get("doc_stats", [])
+            loaded_index = faiss.read_index(str(index_path))
+            if loaded_index.ntotal == len(loaded_chunks) and len(loaded_chunks) > 0:
+                _user_store[user_id] = (loaded_index, loaded_chunks, loaded_stats)
+                return _user_store[user_id]
+        except Exception as e:
+            print(f"[User {user_id}] Could not load persisted index: {e}")
+
+    _user_store[user_id] = (None, [], [])
+    return _user_store[user_id]
+
+
+def save_user_state(
+    user_id: int,
+    u_index: Optional[faiss.IndexFlatIP],
+    u_chunks: list[dict],
+    u_stats: list[dict],
+):
+    _user_store[user_id] = (u_index, u_chunks, u_stats)
+    _, index_path, meta_path = get_user_paths(user_id)
+    if u_index is not None and u_chunks:
+        faiss.write_index(u_index, str(index_path))
+        meta_path.write_text(
+            json.dumps({"chunks": u_chunks, "doc_stats": u_stats}, ensure_ascii=False),
             encoding="utf-8",
         )
     else:
-        if INDEX_PATH.exists():
-            INDEX_PATH.unlink()
-        if META_PATH.exists():
-            META_PATH.unlink()
-
-
-@app.on_event("startup")
-def load_persisted_index():
-    global index, chunks, doc_stats
-    if INDEX_PATH.is_file() and META_PATH.is_file():
-        try:
-            data = json.loads(META_PATH.read_text(encoding="utf-8"))
-            loaded_chunks = data.get("chunks", [])
-            loaded_stats = data.get("doc_stats", [])
-            loaded_index = faiss.read_index(str(INDEX_PATH))
-            if loaded_index.ntotal == len(loaded_chunks) and len(loaded_chunks) > 0:
-                index = loaded_index
-                chunks = loaded_chunks
-                doc_stats = loaded_stats
-                print(
-                    f"[Startup] Loaded {len(doc_stats)} doc(s), {len(chunks)} chunks from FAISS."
-                )
-        except Exception as e:
-            print(f"[Startup] Could not load persisted index: {e}")
+        if index_path.exists():
+            index_path.unlink()
+        if meta_path.exists():
+            meta_path.unlink()
 
 
 def clean_text(text: str) -> str:
@@ -214,6 +244,12 @@ class AskRequest(BaseModel):
 class QuizRequest(BaseModel):
     count: int = 5
     difficulty: str = "medium"
+    doc_name: Optional[str] = None
+
+
+class ExportNotesRequest(BaseModel):
+    history: Optional[list[dict]] = None
+    include_quiz: bool = False
 
 
 @app.get("/")
@@ -229,18 +265,21 @@ def root():
 def health():
     return {
         "status": "ok",
-        "documents": [d["name"] for d in doc_stats],
-        "total_chunks": len(chunks),
+        "active_users_loaded": len(_user_store),
     }
 
 
 @app.get("/documents")
-def list_documents():
-    known_names = {d["name"] for d in doc_stats}
-    merged_docs = list(doc_stats)
+def list_documents(authorization: Optional[str] = Header(default=None)):
+    user_id = get_current_user_id(authorization)
+    upload_dir, _, _ = get_user_paths(user_id)
+    _, u_chunks, u_stats = load_user_state(user_id)
 
-    if UPLOAD_DIR.exists():
-        for fpath in sorted(UPLOAD_DIR.iterdir()):
+    known_names = {d["name"] for d in u_stats}
+    merged_docs = list(u_stats)
+
+    if upload_dir.exists():
+        for fpath in sorted(upload_dir.iterdir()):
             if fpath.is_file() and fpath.name not in known_names:
                 merged_docs.append(
                     {
@@ -254,64 +293,73 @@ def list_documents():
 
     return {
         "documents": merged_docs,
-        "total_chunks": len(chunks),
+        "total_chunks": len(u_chunks),
     }
 
 
 @app.get("/documents/{filename}")
-def download_document(filename: str):
+def download_document(
+    filename: str,
+    authorization: Optional[str] = Header(default=None),
+):
+    user_id = get_current_user_id(authorization)
+    upload_dir, _, _ = get_user_paths(user_id)
     safe_name = os.path.basename(filename)
-    for folder in (UPLOAD_DIR, DATA_DIR):
-        file_path = folder / safe_name
-        if file_path.is_file():
-            return FileResponse(
-                path=str(file_path),
-                filename=safe_name,
-                media_type="application/octet-stream",
-            )
+    file_path = upload_dir / safe_name
+
+    if file_path.is_file():
+        return FileResponse(
+            path=str(file_path),
+            filename=safe_name,
+            media_type="application/octet-stream",
+        )
     raise HTTPException(
         status_code=404,
-        detail=f"File '{safe_name}' not found in data/uploads or data folder.",
+        detail=f"File '{safe_name}' not found in your uploads.",
     )
 
 
 @app.delete("/documents/{filename}")
-def delete_document(filename: str):
-    global index, chunks, doc_stats
+def delete_document(
+    filename: str,
+    authorization: Optional[str] = Header(default=None),
+):
+    user_id = get_current_user_id(authorization)
+    upload_dir, _, _ = get_user_paths(user_id)
+    _, u_chunks, u_stats = load_user_state(user_id)
 
     safe_name = os.path.basename(filename)
-    target = UPLOAD_DIR / safe_name
+    target = upload_dir / safe_name
     deleted_file = False
     if target.is_file():
         target.unlink()
         deleted_file = True
 
-    old_len = len(chunks)
-    chunks = [c for c in chunks if c.get("doc") != safe_name]
-    doc_stats = [d for d in doc_stats if d.get("name") != safe_name]
+    old_len = len(u_chunks)
+    new_chunks = [c for c in u_chunks if c.get("doc") != safe_name]
+    new_stats = [d for d in u_stats if d.get("name") != safe_name]
 
-    if not deleted_file and len(chunks) == old_len:
+    if not deleted_file and len(new_chunks) == old_len:
         raise HTTPException(status_code=404, detail=f"'{safe_name}' not found.")
 
-    if chunks:
+    if new_chunks:
         embed_model = get_embed_model()
         embeddings = embed_model.encode(
-            [c["text"] for c in chunks], normalize_embeddings=True
+            [c["text"] for c in new_chunks], normalize_embeddings=True
         )
         emb_matrix = np.asarray(embeddings, dtype=np.float32)
         new_index = faiss.IndexFlatIP(emb_matrix.shape[1])
         new_index.add(emb_matrix)
-        index = new_index
     else:
-        index = None
+        new_index = None
 
-    save_persisted_index()
+    save_user_state(user_id, new_index, new_chunks, new_stats)
 
     return {
         "status": "deleted",
         "filename": safe_name,
-        "remaining_docs": len(doc_stats),
-        "remaining_chunks": len(chunks),
+        "remaining_docs": len(new_stats),
+        "remaining_chunks": len(new_chunks),
     }
 
 
@@ -320,12 +368,16 @@ async def upload_documents(
     files: List[UploadFile] = File(...),
     chunk_size: int = Form(250),
     overlap: int = Form(50),
+    authorization: Optional[str] = Header(default=None),
 ):
-    global index, chunks, doc_stats
+    user_id = get_current_user_id(authorization)
+    upload_dir, _, _ = get_user_paths(user_id)
+    _, existing_chunks, existing_stats = load_user_state(user_id)
 
     allowed_ext = {".pdf", ".docx", ".txt"}
-    new_chunks: list[dict] = []
-    new_stats: list[dict] = []
+    added_chunks: list[dict] = []
+    added_stats: list[dict] = []
+    replaced_names: set[str] = set()
 
     for upload in files:
         if not upload.filename:
@@ -335,7 +387,7 @@ async def upload_documents(
         if ext not in allowed_ext:
             continue
 
-        save_path = UPLOAD_DIR / safe_name
+        save_path = upload_dir / safe_name
         content = await upload.read()
         save_path.write_bytes(content)
 
@@ -344,8 +396,9 @@ async def upload_documents(
         word_count = sum(len(text.split()) for _, text in pages)
 
         if file_chunks:
-            new_chunks.extend(file_chunks)
-            new_stats.append(
+            replaced_names.add(safe_name)
+            added_chunks.extend(file_chunks)
+            added_stats.append(
                 {
                     "name": safe_name,
                     "pages": len(pages),
@@ -354,45 +407,51 @@ async def upload_documents(
                 }
             )
 
-    if not new_chunks:
+    if not added_chunks:
         raise HTTPException(
             status_code=400,
             detail="No readable text found in uploaded PDF, DOCX, or TXT files.",
         )
 
+    merged_chunks = [c for c in existing_chunks if c.get("doc") not in replaced_names]
+    merged_stats = [d for d in existing_stats if d.get("name") not in replaced_names]
+    merged_chunks.extend(added_chunks)
+    merged_stats.extend(added_stats)
+
     embed_model = get_embed_model()
-    texts = [c["text"] for c in new_chunks]
+    texts = [c["text"] for c in merged_chunks]
     embeddings = embed_model.encode(texts, normalize_embeddings=True)
     emb_matrix = np.asarray(embeddings, dtype=np.float32)
 
     new_index = faiss.IndexFlatIP(emb_matrix.shape[1])
     new_index.add(emb_matrix)
 
-    index = new_index
-    chunks = new_chunks
-    doc_stats = new_stats
-
-    save_persisted_index()
+    save_user_state(user_id, new_index, merged_chunks, merged_stats)
 
     return {
-        "message": f"Indexed {len(doc_stats)} file(s) ({len(chunks)} chunks, chunk={chunk_size}, overlap={overlap}).",
-        "documents": doc_stats,
-        "total_chunks": len(chunks),
+        "message": f"Indexed {len(added_stats)} new file(s). Total: {len(merged_stats)} doc(s), {len(merged_chunks)} chunks.",
+        "documents": merged_stats,
+        "total_chunks": len(merged_chunks),
     }
 
 
 @app.post("/ask")
-def ask_question(payload: AskRequest):
+def ask_question(
+    payload: AskRequest,
+    authorization: Optional[str] = Header(default=None),
+):
+    user_id = get_current_user_id(authorization)
+    u_index, u_chunks, _ = load_user_state(user_id)
+
     original_question = payload.question.strip()
     if not original_question:
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
 
-    if index is None or not chunks:
+    if u_index is None or not u_chunks:
         raise HTTPException(
             status_code=400, detail="No documents indexed yet. Upload files first."
         )
 
-    # Auto-detect language from typed text or voice transcript
     detected_lang = detect_query_language(original_question)
     if detected_lang != "en":
         search_question = translate_text(
@@ -401,15 +460,15 @@ def ask_question(payload: AskRequest):
     else:
         search_question = original_question
 
-    top_k = max(1, min(int(payload.top_k), len(chunks)))
-    candidate_k = min(len(chunks), max(top_k * 3, 15))
+    top_k = max(1, min(int(payload.top_k), len(u_chunks)))
+    candidate_k = min(len(u_chunks), max(top_k * 3, 15))
 
     embed_model = get_embed_model()
     q_emb = embed_model.encode([search_question], normalize_embeddings=True)
     q_vec = np.asarray(q_emb, dtype=np.float32)
 
-    _, raw_indices = index.search(q_vec, candidate_k)
-    valid_indices = [int(i) for i in raw_indices[0] if 0 <= int(i) < len(chunks)]
+    _, raw_indices = u_index.search(q_vec, candidate_k)
+    valid_indices = [int(i) for i in raw_indices[0] if 0 <= int(i) < len(u_chunks)]
 
     if not valid_indices:
         msg = "Information not available in the uploaded documents."
@@ -424,7 +483,7 @@ def ask_question(payload: AskRequest):
         }
 
     reranker = get_reranker()
-    pairs = [(search_question, chunks[i]["text"]) for i in valid_indices]
+    pairs = [(search_question, u_chunks[i]["text"]) for i in valid_indices]
     raw_scores = np.atleast_1d(reranker.predict(pairs))
 
     ranked = sorted(
@@ -452,7 +511,7 @@ def ask_question(payload: AskRequest):
     citations = []
     answer_parts = []
     for idx, _score in top_ranked:
-        c = chunks[idx]
+        c = u_chunks[idx]
         snippet = c["text"][:280].strip()
         if len(c["text"]) > 280:
             snippet += "..."
@@ -482,82 +541,99 @@ def ask_question(payload: AskRequest):
     }
 
 
-SAMPLE_QUIZ = [
-    {
-        "question": "How does Retrieval-Augmented Generation (RAG) primarily reduce hallucinations?",
-        "options": [
-            "By increasing the model's parameter count during inference",
-            "By grounding generated answers in retrieved external document passages",
-            "By removing the attention mechanism from the transformer",
-            "By training exclusively on synthetic dialogue data",
-        ],
-        "answer": 1,
-        "explanation": "RAG retrieves relevant passages from an external corpus and supplies them as context so the generator cites factual evidence instead of guessing.",
-    },
-    {
-        "question": "What does DPR (Dense Passage Retrieval) use to encode questions and passages?",
-        "options": [
-            "A single TF-IDF matrix",
-            "A dual-encoder BERT architecture producing dense vectors",
-            "A rule-based regex matcher",
-            "A K-Means centroid table",
-        ],
-        "answer": 1,
-        "explanation": "DPR uses two separate BERT encoders (one for questions, one for passages) trained to maximize inner-product similarity for relevant pairs.",
-    },
-    {
-        "question": "What is the 'Lost in the Middle' phenomenon in long-context LLMs?",
-        "options": [
-            "Models lose formatting tokens at the end of a prompt",
-            "Models retrieve information well at the start and end of context, but struggle in the middle",
-            "Models cannot process more than 512 tokens total",
-            "Models skip the first sentence of every PDF",
-        ],
-        "answer": 1,
-        "explanation": "Liu et al. (2024) showed a U-shaped performance curve: LLMs recall facts placed near the beginning or end far better than those buried in the middle.",
-    },
-    {
-        "question": "Which metric measures how early the first relevant document appears in ranked retrieval results?",
-        "options": [
-            "Flesch Reading Ease",
-            "Mean Reciprocal Rank (MRR)",
-            "Cosine Distance Variance",
-            "Token Perplexity",
-        ],
-        "answer": 1,
-        "explanation": "MRR averages 1/rank of the first relevant passage across queries; higher MRR means relevant evidence appears closer to the top.",
-    },
-    {
-        "question": "Why is chunk overlap commonly used when splitting research PDFs for RAG?",
-        "options": [
-            "To double the GPU memory usage",
-            "To preserve context and sentences that span across chunk boundaries",
-            "To remove duplicate headers from the PDF",
-            "To encrypt the vector database",
-        ],
-        "answer": 1,
-        "explanation": "Adding overlap (e.g., 50 words) ensures key ideas aren't cut in half between consecutive chunks, improving retrieval recall.",
-    },
-]
-
-
 @app.post("/quiz")
-def generate_quiz(req: QuizRequest):
-    n = max(1, min(req.count, len(SAMPLE_QUIZ)))
-    questions = random.sample(SAMPLE_QUIZ, n)
+def generate_quiz(
+    req: QuizRequest,
+    authorization: Optional[str] = Header(default=None),
+):
+    user_id = get_current_user_id(authorization)
+    _, u_chunks, _ = load_user_state(user_id)
+
+    if not u_chunks:
+        raise HTTPException(
+            status_code=400,
+            detail="No documents uploaded yet. Please upload and index a PDF first.",
+        )
+
+    target_chunks = u_chunks
+    if req.doc_name and req.doc_name != "all":
+        target_chunks = [c for c in u_chunks if c.get("doc") == req.doc_name]
+        if not target_chunks:
+            raise HTTPException(
+                status_code=400,
+                detail=f"No indexed text found for '{req.doc_name}'.",
+            )
+
+    candidate_sentences = []
+    for c in target_chunks:
+        doc_name = c.get("doc", "Document")
+        page = c.get("page", 1)
+        text = c.get("text", "")
+        for sent in re.split(r"(?<=[.!?])\s+", text):
+            sent = sent.strip()
+            words = re.findall(r"[A-Za-z]{4,}", sent)
+            if 10 <= len(sent.split()) <= 35 and len(words) >= 4:
+                candidate_sentences.append((sent, doc_name, page))
+
+    keyword_pool = list({
+        w for sent, _, _ in candidate_sentences
+        for w in re.findall(r"[A-Za-z]{5,}", sent)
+        if w.lower() not in STOPWORDS
+    })
+
+    if not candidate_sentences or len(keyword_pool) < 4:
+        raise HTTPException(
+            status_code=400,
+            detail="Not enough readable text in the selected PDF to generate a quiz.",
+        )
+
+    random.shuffle(candidate_sentences)
+    target_count = max(1, min(int(req.count), len(candidate_sentences), 15))
+    questions = []
+    used_answers = set()
+
+    for sent, doc_name, page in candidate_sentences:
+        if len(questions) >= target_count:
+            break
+
+        kws = [
+            w for w in re.findall(r"\b[A-Za-z]{5,}\b", sent)
+            if w.lower() not in STOPWORDS and w.lower() not in used_answers
+        ]
+        if not kws:
+            continue
+
+        answer_word = max(kws, key=len) if req.difficulty == "hard" else random.choice(kws)
+        blanked_sent = re.sub(rf"\b{re.escape(answer_word)}\b", "______", sent, count=1)
+
+        distractors_pool = [w for w in keyword_pool if w.lower() != answer_word.lower()]
+        if len(distractors_pool) < 3:
+            continue
+        distractors = random.sample(distractors_pool, 3)
+
+        options = distractors + [answer_word]
+        random.shuffle(options)
+        answer_idx = options.index(answer_word)
+
+        used_answers.add(answer_word.lower())
+        questions.append({
+            "question": f'According to {doc_name} (p. {page}), fill in the blank:\n"{blanked_sent}"',
+            "options": options,
+            "answer": answer_idx,
+            "explanation": f"From {doc_name} (Page {page}): {sent}",
+        })
+
+    if not questions:
+        raise HTTPException(
+            status_code=400,
+            detail="Could not generate quiz questions from the selected document.",
+        )
+
     return {
         "difficulty": req.difficulty,
         "count": len(questions),
         "questions": questions,
     }
-
-
-STOPWORDS = {
-    "the", "and", "for", "that", "this", "with", "are", "from", "was", "were",
-    "have", "has", "had", "not", "but", "can", "will", "into", "their", "they",
-    "more", "than", "also", "such", "when", "which", "using", "used", "based",
-    "between", "model", "models", "paper", "results", "data", "show", "shown",
-}
 
 
 def compute_readability(text: str):
@@ -580,30 +656,25 @@ def compute_readability(text: str):
 
 
 @app.post("/analyze")
-def analyze_documents():
+def analyze_documents(authorization: Optional[str] = Header(default=None)):
+    user_id = get_current_user_id(authorization)
+    _, u_chunks, _ = load_user_state(user_id)
+
     doc_texts = {}
-    for c in chunks:
+    for c in u_chunks:
         name = c.get("doc") or c.get("source") or c.get("filename") or "Uploaded_Document.pdf"
         txt = c.get("text") or c.get("content") or ""
         doc_texts[name] = doc_texts.get(name, "") + " " + txt
 
     if not doc_texts:
-        doc_texts = {
-            "RAG_Paper_Lewis2020.pdf": (
-                "Retrieval-Augmented Generation combines pre-trained parametric memory with a dense "
-                "non-parametric index of Wikipedia passages. RAG reduces factual hallucinations and "
-                "improves open-domain question answering accuracy across knowledge-intensive tasks."
-            ),
-            "DPR_Paper_Karpukhin2020.pdf": (
-                "Dense Passage Retrieval uses a dual-encoder BERT architecture to learn dense vector "
-                "representations for questions and passages. DPR significantly outperforms BM25 on "
-                "top-20 passage retrieval accuracy across multiple QA benchmarks."
-            ),
-            "Lost_in_Middle_Liu2024.pdf": (
-                "Long-context language models show a U-shaped performance curve. Models recall "
-                "information best at the beginning and end of the context, while accuracy drops "
-                "sharply when relevant evidence is placed in the middle."
-            ),
+        return {
+            "total_docs": 0,
+            "total_words": 0,
+            "avg_fk_grade": 0.0,
+            "summary": "No documents uploaded yet. Upload PDF, DOCX, or TXT files to analyze.",
+            "top_terms": [],
+            "sentiment": {"positive": 0, "neutral": 0, "critical": 0},
+            "stats": [],
         }
 
     all_text = " ".join(doc_texts.values())
@@ -648,88 +719,25 @@ def analyze_documents():
 
 @app.get("/matrix")
 def get_comparison_matrix():
-    return {
-        "rows": [
-            {
-                "paper": "RAG_Paper_Lewis2020.pdf",
-                "methodology": "Parametric seq2seq (BART) + non-parametric dense Wikipedia index",
-                "dataset": "Natural Questions, TriviaQA, WebQuestions",
-                "model": "RAG-Sequence & RAG-Token (BART-large + DPR)",
-                "results": "44.5 EM on NQ; reduces factual hallucinations",
-                "limitations": "Higher retrieval latency; fixed static index",
-            },
-            {
-                "paper": "DPR_Paper_Karpukhin2020.pdf",
-                "methodology": "Dual-encoder dense passage retrieval using inner product search",
-                "dataset": "NQ, TriviaQA, SQuAD, WebQ",
-                "model": "BERT-base dual encoders + FAISS",
-                "results": "78.4% Top-20 accuracy on NQ (outperforms BM25)",
-                "limitations": "Sensitive to domain shift & multi-hop reasoning",
-            },
-            {
-                "paper": "Lost_in_Middle_Liu2024.pdf",
-                "methodology": "Controlled position-varying multi-document QA probing",
-                "dataset": "Multi-doc QA & KV Retrieval benchmarks",
-                "model": "Long-context LLMs (GPT-3.5-Turbo, Claude, MPT)",
-                "results": "U-shaped recall curve; sharp drop in middle context",
-                "limitations": "Evaluated mainly on English synthetic/QA prompts",
-            },
-        ]
-    }
+    return {"rows": []}
 
 
 @app.get("/conflicts")
 def get_conflicts():
-    return {
-        "count": 2,
-        "conflicts": [
-            {
-                "id": "c1",
-                "topic": "Retrieval Latency vs. Accuracy",
-                "severity": "high",
-                "paper_a": "RAG_Paper_Lewis2020.pdf",
-                "claim_a": "RAG achieves strong accuracy gains with manageable overhead using MIPS.",
-                "paper_b": "DPR_Paper_Karpukhin2020.pdf",
-                "claim_b": "Dense retrieval requires significant index memory and tuning for real-time speed.",
-            },
-            {
-                "id": "c2",
-                "topic": "Context-Length Recall",
-                "severity": "partial",
-                "paper_a": "RAG_Paper_Lewis2020.pdf",
-                "claim_a": "Supplying multiple top-K passages consistently improves answer grounding.",
-                "paper_b": "Lost_in_Middle_Liu2024.pdf",
-                "claim_b": "Adding more passages hurts recall when key evidence falls in the middle of the prompt.",
-            },
-        ],
-    }
+    return {"count": 0, "conflicts": []}
 
 
 @app.get("/graph")
 def get_evidence_graph():
-    return {
-        "nodes": [
-            {"id": "p1", "label": "RAG (2020)", "type": "paper"},
-            {"id": "p2", "label": "DPR (2020)", "type": "paper"},
-            {"id": "p3", "label": "Lost in Middle (2024)", "type": "paper"},
-            {"id": "m1", "label": "Dense Retrieval", "type": "method"},
-            {"id": "m2", "label": "BART Generator", "type": "method"},
-            {"id": "d1", "label": "Natural Questions", "type": "dataset"},
-        ],
-        "edges": [
-            {"source": "p1", "target": "m1", "relation": "supports"},
-            {"source": "p1", "target": "m2", "relation": "supports"},
-            {"source": "p2", "target": "m1", "relation": "supports"},
-            {"source": "p1", "target": "d1", "relation": "supports"},
-            {"source": "p2", "target": "d1", "relation": "supports"},
-            {"source": "p3", "target": "p1", "relation": "contradicts"},
-        ],
-    }
+    return {"nodes": [], "edges": []}
 
 
 @app.post("/summarize")
-def summarize_all():
-    if not chunks:
+def summarize_all(authorization: Optional[str] = Header(default=None)):
+    user_id = get_current_user_id(authorization)
+    _, u_chunks, _ = load_user_state(user_id)
+
+    if not u_chunks:
         return {
             "count": 0,
             "summaries": [],
@@ -737,7 +745,7 @@ def summarize_all():
         }
 
     by_doc: dict[str, list[str]] = {}
-    for c in chunks:
+    for c in u_chunks:
         doc = c.get("doc") or "Unknown"
         text = (c.get("text") or "").strip()
         if text:
@@ -763,18 +771,17 @@ def summarize_all():
     return {"count": len(summaries), "summaries": summaries}
 
 
-class ExportNotesRequest(BaseModel):
-    history: Optional[list[dict]] = None
-    include_quiz: bool = False
-
-
-def build_notes_markdown(history: list[dict] | None = None, include_quiz: bool = False) -> str:
+def build_notes_markdown(
+    u_chunks: list[dict],
+    history: list[dict] | None = None,
+    include_quiz: bool = False,
+) -> str:
     lines = ["# MQ Framework - Study & Corpus Notes\n"]
 
     lines.append("## 1. Indexed Documents\n")
-    if chunks:
+    if u_chunks:
         by_doc: dict[str, list[dict]] = {}
-        for c in chunks:
+        for c in u_chunks:
             doc = c.get("doc") or "Unknown"
             by_doc.setdefault(doc, []).append(c)
 
@@ -800,19 +807,45 @@ def build_notes_markdown(history: list[dict] | None = None, include_quiz: bool =
 
     if include_quiz:
         lines.append("## 3. Practice Quiz Review\n")
-        for i, q in enumerate(SAMPLE_QUIZ, start=1):
-            lines.append(f"### {i}. {q['question']}\n")
-            for o_idx, opt in enumerate(q["options"]):
-                mark = " ✅" if o_idx == q["answer"] else ""
-                lines.append(f"- {opt}{mark}")
-            lines.append(f"\n> **Explanation:** {q['explanation']}\n")
+        if not u_chunks:
+            lines.append("_No indexed documents found. Upload PDFs to generate quiz notes._\n")
+        else:
+            candidate_sentences = []
+            for c in u_chunks:
+                doc_name = c.get("doc", "Document")
+                page = c.get("page", 1)
+                text = c.get("text", "")
+                for sent in re.split(r"(?<=[.!?])\s+", text):
+                    sent = sent.strip()
+                    words = re.findall(r"[A-Za-z]{4,}", sent)
+                    if 10 <= len(sent.split()) <= 35 and len(words) >= 4:
+                        candidate_sentences.append((sent, doc_name, page))
+
+            if not candidate_sentences:
+                lines.append("_Not enough readable text in uploaded documents for quiz notes._\n")
+            else:
+                random.shuffle(candidate_sentences)
+                for i, (sent, doc_name, page) in enumerate(candidate_sentences[:5], start=1):
+                    kws = [
+                        w for w in re.findall(r"\b[A-Za-z]{5,}\b", sent)
+                        if w.lower() not in STOPWORDS
+                    ]
+                    if not kws:
+                        continue
+                    ans = max(kws, key=len)
+                    blanked = re.sub(rf"\b{re.escape(ans)}\b", "______", sent, count=1)
+                    lines.append(f"### {i}. According to {doc_name} (p. {page}), fill in the blank:\n")
+                    lines.append(f'> "{blanked}"\n')
+                    lines.append(f"- **Answer:** {ans}\n")
 
     return "\n".join(lines)
 
 
 @app.get("/export/notes")
-def export_notes():
-    md_content = build_notes_markdown()
+def export_notes(authorization: Optional[str] = Header(default=None)):
+    user_id = get_current_user_id(authorization)
+    _, u_chunks, _ = load_user_state(user_id)
+    md_content = build_notes_markdown(u_chunks)
     return PlainTextResponse(
         content=md_content,
         media_type="text/markdown",
@@ -821,8 +854,14 @@ def export_notes():
 
 
 @app.post("/export/notes")
-def export_notes_full(payload: ExportNotesRequest):
+def export_notes_full(
+    payload: ExportNotesRequest,
+    authorization: Optional[str] = Header(default=None),
+):
+    user_id = get_current_user_id(authorization)
+    _, u_chunks, _ = load_user_state(user_id)
     md_content = build_notes_markdown(
+        u_chunks,
         history=payload.history,
         include_quiz=payload.include_quiz,
     )

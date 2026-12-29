@@ -7,3 +7,5 @@ data/*.pdf
 .env
 data/users.db
 data/uploads/
+data/users/
+data/users.db

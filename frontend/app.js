@@ -5,88 +5,8 @@ const THEME_KEY = "multi_doc_qa_theme_v1";
 const TOKEN_KEY = "mq_auth_token";
 const USER_KEY = "mq_auth_user";
 
-const DEFAULT_SAMPLE_DOCS = [
-  { name: "RAG_Paper_Lewis2020.pdf", pages: 19, words: 7850, chunks: 36, avgSent: 22.1, fre: 38.4, fk: 12.8, source: "sample" },
-  { name: "DPR_Paper_Karpukhin2020.pdf", pages: 13, words: 5420, chunks: 25, avgSent: 20.6, fre: 41.2, fk: 12.1, source: "sample" },
-  { name: "Lost_in_Middle_Liu2024.pdf", pages: 18, words: 5150, chunks: 25, avgSent: 19.8, fre: 42.0, fk: 12.2, source: "sample" }
-];
-
-const SAMPLE_MATRIX = [
-  {
-    paper: "RAG_Paper_Lewis2020.pdf",
-    methodology: "Retrieval-Augmented Generation combining dense index + seq2seq decoding",
-    dataset: "NQ, TriviaQA, WebQuestions, FEVER",
-    model: "DPR (BERT) + BART-large",
-    results: "Reduces hallucinations; updates knowledge by swapping index",
-    limitations: "Depends heavily on top-K retrieval quality"
-  },
-  {
-    paper: "DPR_Paper_Karpukhin2020.pdf",
-    methodology: "Dual-encoder dense passage retrieval with FAISS MIPS lookup",
-    dataset: "NQ, TriviaQA, SQuAD, WQ",
-    model: "Dual BERT-base encoders",
-    results: "Outperforms BM25 on Top-20 recall on most open-domain QA sets",
-    limitations: "Weaker than BM25 on exact lexical-match SQuAD queries"
-  },
-  {
-    paper: "Lost_in_Middle_Liu2024.pdf",
-    methodology: "Controlled positional evaluation across 10-30 retrieved documents",
-    dataset: "Multi-doc QA benchmarks",
-    model: "Long-context LLMs (GPT-3.5 / Claude)",
-    results: "U-shaped recall drop when evidence sits in middle of prompt",
-    limitations: "Diagnostic study; does not propose retrieval re-ranking"
-  }
-];
-
-const SAMPLE_CONFLICTS = [
-  {
-    severity: "high",
-    title: "Dense Retrieval vs. BM25 on Lexical Overlap",
-    score: "82% NLI Contradiction",
-    paperA: "RAG_Paper_Lewis2020.pdf (p. 5): Frames dense retrieval as generally stronger for knowledge-intensive QA.",
-    paperB: "DPR_Paper_Karpukhin2020.pdf (p. 6): Notes sparse BM25 outperforms dense vectors on SQuAD due to exact token matching.",
-    note: "Suggests hybrid dense + sparse ranking is safer across mixed query types."
-  },
-  {
-    severity: "partial",
-    title: "Expanding Context Window vs. Accuracy Drop",
-    score: "68% Partial Conflict",
-    paperA: "RAG_Paper_Lewis2020.pdf (p. 8): Conditioning on more top-K passages provides broader evidence.",
-    paperB: "Lost_in_Middle_Liu2024.pdf (p. 3): Large unfiltered contexts degrade recall for evidence buried mid-prompt.",
-    note: "Motivates Cross-Encoder re-ranking to send only top-ranked passages."
-  }
-];
-
-const SAMPLE_GAPS = [
-  { title: "Multi-hop reasoning limitations in dense passage retrieval", prio: "High Priority", cls: "prio-high" },
-  { title: "Latency trade-offs when chunk size exceeds 500 tokens", prio: "Medium Priority", cls: "prio-med" },
-  { title: "Hybrid BM25 + dense scoring on domain PDFs", prio: "Low Priority", cls: "prio-low" }
-];
-
-const GRAPH_NODES = [
-  { id: "rag", label: "RAG 2020", type: "paper", x: 150, y: 120, meta: "Lewis et al., 2020 • 19 pages • Parametric + non-parametric QA" },
-  { id: "dpr", label: "DPR 2020", type: "paper", x: 150, y: 270, meta: "Karpukhin et al., 2020 • 13 pages • Dual BERT dense retriever" },
-  { id: "liu", label: "Liu 2024", type: "paper", x: 380, y: 315, meta: "Liu et al., 2024 • 18 pages • Long-context positional drop" },
-  { id: "bart", label: "BART Seq2Seq", type: "method", x: 345, y: 75, meta: "Generative sequence-to-sequence answer synthesis" },
-  { id: "faiss", label: "FAISS Index", type: "method", x: 360, y: 195, meta: "Fast inner-product dense vector similarity search" },
-  { id: "squad", label: "SQuAD", type: "dataset", x: 565, y: 250, meta: "Exact lexical-overlap QA benchmark" },
-  { id: "nq", label: "Natural Qs", type: "dataset", x: 565, y: 120, meta: "Open-domain Wikipedia question answering dataset" },
-  { id: "c1", label: "Cuts Hallucinations", type: "claim", x: 615, y: 55, meta: "Claim • Verified by DeBERTa NLI (94% support)" },
-  { id: "c2", label: "Mid-Context Drop", type: "claim", x: 615, y: 345, meta: "Claim • Contradicts unlimited context-expansion assumption" }
-];
-
-const GRAPH_EDGES = [
-  { from: "rag", to: "bart", kind: "neutral", label: "uses" },
-  { from: "rag", to: "faiss", kind: "neutral", label: "queries" },
-  { from: "dpr", to: "faiss", kind: "neutral", label: "builds" },
-  { from: "dpr", to: "squad", kind: "neutral", label: "tested on" },
-  { from: "rag", to: "nq", kind: "neutral", label: "tested on" },
-  { from: "rag", to: "c1", kind: "support", label: "supports" },
-  { from: "liu", to: "c2", kind: "conflict", label: "contradicts" },
-  { from: "liu", to: "faiss", kind: "neutral", label: "motivates" }
-];
-
-let documents = DEFAULT_SAMPLE_DOCS.map((d) => ({ ...d }));
+// No default samples anywhere
+let documents = [];
 let queryHistory = loadHistory();
 let latencySamplesMs = [];
 let activeGraphFilter = "all";
@@ -186,6 +106,10 @@ function init() {
   updateModeUI();
   checkBackendOnStartup();
 
+  if (restoreSampleBtn) {
+    restoreSampleBtn.style.display = "none";
+  }
+
   if (brandHomeBtn) brandHomeBtn.addEventListener("click", () => switchTab("home"));
   navPills.forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
   document.querySelectorAll("[data-jump-tab]").forEach((btn) => {
@@ -259,25 +183,17 @@ function init() {
       renderSummaryOptions();
       renderAnalytics();
 
-      if (removed && !useMock && removed.source !== "sample") {
+      if (removed && !useMock) {
         try {
-          await fetch(`${API_BASE}/documents/${encodeURIComponent(removed.name)}`, { method: "DELETE" });
+          await fetch(`${API_BASE}/documents/${encodeURIComponent(removed.name)}`, {
+            method: "DELETE",
+            headers: getAuthHeaders()
+          });
         } catch (err) { /* ignore if not on backend */ }
       }
 
       setIndexStatus("File list updated. Click Process & Index.", true);
       if (removed) showToast(`Removed ${removed.name}`, "warn");
-    });
-  }
-
-  if (restoreSampleBtn) {
-    restoreSampleBtn.addEventListener("click", () => {
-      documents = DEFAULT_SAMPLE_DOCS.map((d) => ({ ...d }));
-      renderFiles();
-      renderSummaryOptions();
-      renderAnalytics();
-      setIndexStatus("Sample workspace restored (3 files).", false);
-      showToast("Sample documents restored.", "success");
     });
   }
 
@@ -352,7 +268,7 @@ function init() {
         if (viewerDocName) viewerDocName.textContent = citCard.dataset.doc || "Document";
         if (viewerPageBadge) viewerPageBadge.textContent = `Page ${citCard.dataset.page || 1}`;
         if (viewerSnippet) viewerSnippet.textContent = `"${citCard.dataset.snippet || ""}"`;
-        if (viewerNliBadge) viewerNliBadge.textContent = useMock ? "Preview Grounding" : "Semantic Match";
+        if (viewerNliBadge) viewerNliBadge.textContent = "Semantic Match";
         if (viewerMetaText) viewerMetaText.textContent = `Confidence: ${citCard.dataset.conf || "-"}`;
       }
     });
@@ -503,6 +419,11 @@ function getStoredToken() {
   }
 }
 
+function getAuthHeaders(extra = {}) {
+  const token = getStoredToken();
+  return token ? { ...extra, Authorization: `Bearer ${token}` } : { ...extra };
+}
+
 function switchTab(name) {
   navPills.forEach((b) => {
     const active = b.dataset.tab === name;
@@ -554,7 +475,7 @@ function toggleTheme() {
 function updateModeUI() {
   if (!modeBadgeText || !modeToggleBtn) return;
   if (useMock) {
-    modeBadgeText.textContent = "Demo Mode";
+    modeBadgeText.textContent = "Offline";
     modeToggleBtn.classList.add("offline");
   } else {
     modeBadgeText.textContent = "FastAPI Live";
@@ -569,42 +490,48 @@ async function checkBackendOnStartup() {
     const res = await fetch(`${API_BASE}/health`, { signal: controller.signal });
     clearTimeout(timer);
     if (!res.ok) throw new Error();
-    const data = await res.json();
+    await res.json();
     useMock = false;
     updateModeUI();
 
-    try {
-      const docRes = await fetch(`${API_BASE}/documents`);
-      if (docRes.ok) {
-        const docData = await docRes.json();
-        if (Array.isArray(docData.documents) && docData.documents.length > 0) {
-          docData.documents.forEach((bd) => {
-            if (!documents.some((d) => d.name === bd.name)) {
-              const estWords = Math.max(250, Math.round((bd.size || 3500) / 14));
-              const estPages = bd.pages || Math.max(1, Math.round((bd.size || 45000) / 45000));
-              documents.push({
-                name: bd.name,
-                pages: estPages,
-                words: bd.words || estWords,
-                chunks: bd.chunks || estimateChunks(bd.words || estWords),
-                avgSent: 19.5,
-                fre: 44.0,
-                fk: 11.4,
-                source: "backend"
-              });
-            }
+    const token = getStoredToken();
+    if (token) {
+      try {
+        const docRes = await fetch(`${API_BASE}/documents`, {
+          headers: getAuthHeaders()
+        });
+        if (docRes.ok) {
+          const docData = await docRes.json();
+          documents = (Array.isArray(docData.documents) ? docData.documents : []).map((bd) => {
+            const estWords = Math.max(250, Math.round((bd.size || 3500) / 14));
+            const estPages = bd.pages || Math.max(1, Math.round((bd.size || 45000) / 45000));
+            return {
+              name: bd.name,
+              pages: estPages,
+              words: bd.words || estWords,
+              chunks: bd.chunks || estimateChunks(bd.words || estWords),
+              avgSent: 0,
+              fre: 0,
+              fk: 0,
+              source: "backend"
+            };
           });
           renderFiles();
           renderSummaryOptions();
           renderAnalytics();
         }
-      }
-    } catch (e) { /* ignore */ }
+      } catch (e) { /* ignore */ }
+    } else {
+      documents = [];
+      renderFiles();
+      renderSummaryOptions();
+      renderAnalytics();
+    }
 
-    const count = Array.isArray(data.documents) ? data.documents.length : 0;
+    const count = documents.length;
     setIndexStatus(
       count > 0
-        ? `FastAPI live • ${count} file(s) already indexed.`
+        ? `FastAPI live • ${count} file(s) loaded for your account.`
         : "FastAPI live • Upload a file & click Process & Index.",
       false
     );
@@ -612,7 +539,7 @@ async function checkBackendOnStartup() {
     clearTimeout(timer);
     useMock = true;
     updateModeUI();
-    setIndexStatus("Backend offline • Running in Demo Mode.", true);
+    setIndexStatus("Backend offline • Start uvicorn on :8000.", true);
   }
 }
 
@@ -627,11 +554,11 @@ async function toggleMode() {
       showToast("Connected to FastAPI Live!", "success");
     } catch (e) {
       setIndexStatus("FastAPI not detected on :8000.", true);
-      showToast("Start uvicorn on :8000 or click again for Demo.", "warn");
+      showToast("Start uvicorn on :8000.", "warn");
     }
   } else {
-    setIndexStatus("Demo Mode active.", false);
-    showToast("Switched to Demo Mode.", "success");
+    setIndexStatus("Offline mode active.", false);
+    showToast("Switched to offline mode.", "success");
   }
 }
 
@@ -643,26 +570,11 @@ function setIndexStatus(msg, isWarn) {
 
 function renderHomeSnapshots() {
   if (homeTfidfBars) {
-    const bars = [
-      ["dense retrieval", 92],
-      ["hallucination", 78],
-      ["passage reranking", 68],
-      ["NLI verification", 54]
-    ];
-    homeTfidfBars.innerHTML = bars
-      .map(([label, pct]) => (
-        `<div class="tfidf-row"><span>${escapeHtml(label)}</span><div class="tfidf-track"><div class="tfidf-fill" style="width:${pct}%"></div></div></div>`
-      ))
-      .join("");
+    homeTfidfBars.innerHTML = `<div class="tfidf-row"><span>Upload documents to view key terms.</span></div>`;
   }
-
-  const gapHtml = SAMPLE_GAPS
-    .map((g) => (
-      `<li class="gap-item"><span class="gap-left"><span class="gap-dot"></span><span>${escapeHtml(g.title)}</span></span><span class="prio-pill ${g.cls}">${escapeHtml(g.prio)}</span></li>`
-    ))
-    .join("");
-  if (homeGapList) homeGapList.innerHTML = gapHtml;
-  if (graphGapList) graphGapList.innerHTML = gapHtml;
+  const emptyHtml = `<li class="gap-item"><span class="gap-left"><span class="gap-dot"></span><span>No documents uploaded yet.</span></span></li>`;
+  if (homeGapList) homeGapList.innerHTML = emptyHtml;
+  if (graphGapList) graphGapList.innerHTML = emptyHtml;
 }
 
 async function addFiles(fileListObj) {
@@ -697,9 +609,9 @@ async function addFiles(fileListObj) {
       pages,
       words,
       chunks: estimateChunks(words),
-      avgSent: 19.5,
-      fre: 44.0,
-      fk: 11.4,
+      avgSent: 0,
+      fre: 0,
+      fk: 0,
       source: "upload",
       rawFile: file,
       textContent
@@ -725,11 +637,11 @@ function estimateChunks(words) {
 
 function renderFiles() {
   if (homeFileCount) homeFileCount.textContent = `${documents.length} file${documents.length === 1 ? "" : "s"}`;
-  if (heroAskInput) heroAskInput.placeholder = `Ask anything across your ${documents.length} uploaded research file(s)...`;
+  if (heroAskInput) heroAskInput.placeholder = `Ask anything across your ${documents.length} uploaded file(s)...`;
   if (!fileList) return;
 
   if (documents.length === 0) {
-    fileList.innerHTML = `<li class="file-item"><span class="file-info">No files loaded yet.</span></li>`;
+    fileList.innerHTML = `<li class="file-item"><span class="file-info">No files loaded yet. Upload PDF, DOCX, or TXT files above.</span></li>`;
     return;
   }
 
@@ -749,37 +661,32 @@ async function handleIndexDocuments() {
   indexBtn.disabled = true;
   indexBtn.innerHTML = "<span>Indexing...</span>";
 
-  if (useMock) {
-    await sleep(500);
-    documents = documents.map((d) => ({ ...d, chunks: estimateChunks(d.words) }));
-    renderFiles();
-    renderAnalytics();
-    setIndexStatus(`Indexed ${documents.length} file(s) in Demo Mode.`, false);
-    showToast("Demo indexing completed!", "success");
-  } else {
-    try {
-      const realFiles = documents.filter((d) => d.rawFile);
-      if (realFiles.length === 0) {
-        setIndexStatus("Samples are Demo-only. Upload a real PDF, DOCX, or TXT file first.", true);
-        showToast("Upload a real file to index on FastAPI.", "warn");
-        indexBtn.innerHTML = orig;
-        indexBtn.disabled = false;
-        return;
-      }
-      const fd = new FormData();
-      realFiles.forEach((d) => fd.append("files", d.rawFile));
-      fd.append("chunk_size", chunkSize ? chunkSize.value : "250");
-      fd.append("overlap", overlap ? overlap.value : "50");
-
-      const res = await fetch(`${API_BASE}/upload`, { method: "POST", body: fd });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-      setIndexStatus(data.message || "Indexed successfully!", false);
-      showToast("Backend indexing completed!", "success");
-    } catch (err) {
-      setIndexStatus(`Upload error: ${err.message}`, true);
-      showToast(`Upload failed: ${err.message}`, "error");
+  try {
+    const realFiles = documents.filter((d) => d.rawFile);
+    if (realFiles.length === 0) {
+      setIndexStatus("Upload a new PDF, DOCX, or TXT file to index.", true);
+      showToast("No new files to index.", "warn");
+      indexBtn.innerHTML = orig;
+      indexBtn.disabled = false;
+      return;
     }
+    const fd = new FormData();
+    realFiles.forEach((d) => fd.append("files", d.rawFile));
+    fd.append("chunk_size", chunkSize ? chunkSize.value : "250");
+    fd.append("overlap", overlap ? overlap.value : "50");
+
+    const res = await fetch(`${API_BASE}/upload`, {
+      method: "POST",
+      headers: getAuthHeaders(),
+      body: fd
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+    setIndexStatus(data.message || "Indexed successfully!", false);
+    showToast("Backend indexing completed!", "success");
+  } catch (err) {
+    setIndexStatus(`Upload error: ${err.message}`, true);
+    showToast(`Upload failed: ${err.message}`, "error");
   }
 
   indexBtn.innerHTML = orig;
@@ -788,7 +695,7 @@ async function handleIndexDocuments() {
 
 function renderWelcomeMessage() {
   if (!chatMessages) return;
-  chatMessages.innerHTML = `<div class="msg msg-assistant"><div class="msg-body"><div class="answer-meta"><div class="answer-meta-left"><span class="assistant-tag">MQ Assistant</span><span class="conf-badge">Ready</span></div></div><p>Ask single-document, cross-document, or comparison questions across your indexed files. Click any returned citation card to inspect the matched snippet in the Evidence Preview panel.</p></div></div>`;
+  chatMessages.innerHTML = `<div class="msg msg-assistant"><div class="msg-body"><div class="answer-meta"><div class="answer-meta-left"><span class="assistant-tag">MQ Assistant</span><span class="conf-badge">Ready</span></div></div><p>Upload and index your documents, then ask single-document or cross-document questions. Click any citation card to inspect the matched snippet.</p></div></div>`;
 }
 
 async function handleAsk(e) {
@@ -809,29 +716,24 @@ async function handleAsk(e) {
 
   const started = performance.now();
   let result;
-  if (useMock) {
-    await sleep(420);
-    result = buildMockAnswer(query);
-  } else {
-    try {
-      const res = await fetch(`${API_BASE}/ask`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: query, top_k: topK ? Number(topK.value) : 5 })
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
-      result = data;
-    } catch (err) {
-      result = {
-        answer: err.name === "TypeError"
-          ? "Could not reach FastAPI on http://127.0.0.1:8000. Check that uvicorn is running."
-          : `Backend message: ${err.message}`,
-        abstained: true,
-        confidence: 0,
-        citations: []
-      };
-    }
+  try {
+    const res = await fetch(`${API_BASE}/ask`, {
+      method: "POST",
+      headers: getAuthHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ question: query, top_k: topK ? Number(topK.value) : 5 })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+    result = data;
+  } catch (err) {
+    result = {
+      answer: err.name === "TypeError"
+        ? "Could not reach FastAPI on http://127.0.0.1:8000. Check that uvicorn is running."
+        : `Backend message: ${err.message}`,
+      abstained: true,
+      confidence: 0,
+      citations: []
+    };
   }
 
   const elapsedMs = Math.round(performance.now() - started);
@@ -862,47 +764,6 @@ function updateLatencyUI() {
   if (homeLatencyVal) homeLatencyVal.textContent = `${avgSec}s`;
   const evalLat = document.getElementById("evalLatency");
   if (evalLat) evalLat.textContent = `${avgSec}s`;
-}
-
-function buildMockAnswer(query) {
-  const q = query.toLowerCase();
-  if (["weather", "forecast", "cricket", "recipe", "bitcoin"].some((t) => q.includes(t))) {
-    return {
-      answer: "Information not available in the uploaded documents. The retrieval score fell below the abstention threshold.",
-      abstained: true,
-      confidence: 0.12,
-      citations: []
-    };
-  }
-  if (q.includes("compare") || q.includes("dpr")) {
-    return {
-      answer: "RAG combines a dense BERT retriever with a seq2seq BART generator to synthesize grounded answers, whereas DPR handles strictly the dual-encoder retrieval stage using FAISS inner-product search.",
-      abstained: false,
-      confidence: 0.89,
-      citations: [
-        { doc: "RAG_Paper_Lewis2020.pdf", page: 2, snippet: "RAG models combine parametric memory (seq2seq generator) with non-parametric memory (dense vector index)." },
-        { doc: "DPR_Paper_Karpukhin2020.pdf", page: 4, snippet: "Dense Passage Retrieval encodes questions and passages separately with BERT encoders for MIPS lookup." }
-      ]
-    };
-  }
-  if (q.includes("middle") || q.includes("long context")) {
-    return {
-      answer: "Long-context LLMs display a U-shaped accuracy curve: relevant facts at the start or end of the prompt are recalled well, while evidence buried in the middle is often missed.",
-      abstained: false,
-      confidence: 0.92,
-      citations: [
-        { doc: "Lost_in_Middle_Liu2024.pdf", page: 3, snippet: "Performance is often highest when relevant information occurs at the beginning or end of the input context." }
-      ]
-    };
-  }
-  return {
-    answer: "RAG grounds responses in top-K retrieved passages rather than static memorized weights, cutting hallucinations and allowing knowledge refreshes by re-indexing documents without retraining.",
-    abstained: false,
-    confidence: 0.91,
-    citations: [
-      { doc: documents[0] ? documents[0].name : "RAG_Paper_Lewis2020.pdf", page: 5, snippet: "RAG generates responses that are more factual, specific, and diverse than parametric-only baselines." }
-    ]
-  };
 }
 
 function appendUserMessage(text) {
@@ -936,90 +797,47 @@ function appendAssistantMessage(data) {
 
 function renderMatrix() {
   if (!matrixTableBody) return;
-  matrixTableBody.innerHTML = SAMPLE_MATRIX.map((r) => (
-    `<tr><td><strong>${escapeHtml(r.paper)}</strong></td><td>${escapeHtml(r.methodology)}</td><td>${escapeHtml(r.dataset)}</td><td>${escapeHtml(r.model)}</td><td>${escapeHtml(r.results)}</td><td>${escapeHtml(r.limitations)}</td></tr>`
-  )).join("");
+  matrixTableBody.innerHTML = `<tr><td colspan="6">No documents loaded yet. Upload documents to compare.</td></tr>`;
 }
 
 function exportMatrixCsv() {
-  const headers = ["Paper", "Methodology", "Dataset", "Model", "Key Results", "Limitations"];
-  const rows = SAMPLE_MATRIX.map((r) => [r.paper, r.methodology, r.dataset, r.model, r.results, r.limitations]
-    .map((v) => `"${String(v).replaceAll('"', '""')}"`).join(","));
-  const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "comparison_matrix.csv";
-  a.click();
-  URL.revokeObjectURL(a.href);
-  showToast("Comparison matrix exported as CSV.", "success");
+  showToast("No matrix data to export yet.", "warn");
 }
 
 function renderConflicts() {
-  if (!conflictFilterSelect || !conflictsList || !conflictCountBadge) return;
-  const filter = conflictFilterSelect.value;
-  const items = SAMPLE_CONFLICTS.filter((c) => filter === "all" || c.severity === filter);
-  conflictCountBadge.textContent = `${items.length} conflict${items.length === 1 ? "" : "s"}`;
-  conflictsList.innerHTML = items.map((c) => (
-    `<div class="conflict-card ${c.severity}"><span class="prio-pill ${c.severity === "high" ? "prio-high" : "prio-med"}">${escapeHtml(c.score)}</span><h4>${escapeHtml(c.title)}</h4><p class="conflict-claim"><strong>Paper A:</strong> ${escapeHtml(c.paperA)}</p><p class="conflict-claim"><strong>Paper B:</strong> ${escapeHtml(c.paperB)}</p><p class="conflict-claim"><em>${escapeHtml(c.note)}</em></p></div>`
-  )).join("");
+  if (!conflictsList || !conflictCountBadge) return;
+  conflictCountBadge.textContent = "0 conflicts";
+  conflictsList.innerHTML = `<div class="empty-state">No conflicts detected. Upload documents to inspect.</div>`;
 }
 
 function renderGraph() {
   if (!graphSvg) return;
-  const visibleNodes = GRAPH_NODES.filter((n) => activeGraphFilter === "all" || n.type === activeGraphFilter);
-  const visibleIds = new Set(visibleNodes.map((n) => n.id));
-  const colors = { paper: "#5b5bf0", method: "#0d9488", dataset: "#d97706", claim: "#10b981" };
-
-  let svgParts = "";
-  for (const e of GRAPH_EDGES) {
-    if (!visibleIds.has(e.from) || !visibleIds.has(e.to)) continue;
-    const a = GRAPH_NODES.find((n) => n.id === e.from);
-    const b = GRAPH_NODES.find((n) => n.id === e.to);
-    const stroke = e.kind === "support" ? "#10b981" : e.kind === "conflict" ? "#ef4444" : "#94a3b8";
-    const dash = e.kind === "conflict" ? `stroke-dasharray="5 4"` : "";
-    const mx = (a.x + b.x) / 2;
-    const my = (a.y + b.y) / 2 - 6;
-    svgParts += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${stroke}" stroke-width="2" ${dash} opacity="0.85"/>`;
-    svgParts += `<text x="${mx}" y="${my}" text-anchor="middle" font-size="10" fill="${stroke}" font-weight="600">${escapeHtml(e.label)}</text>`;
-  }
-
-  for (const n of visibleNodes) {
-    const fill = n.id === "c2" ? "#ef4444" : colors[n.type];
-    svgParts += `<g class="graph-node" data-id="${n.id}" style="cursor:pointer;"><circle cx="${n.x}" cy="${n.y}" r="26" fill="${fill}" opacity="0.16"/><circle cx="${n.x}" cy="${n.y}" r="18" fill="${fill}" stroke="#ffffff" stroke-width="2.5"/><text x="${n.x}" y="${n.y + 34}" text-anchor="middle" font-size="11.5" font-weight="700" fill="currentColor">${escapeHtml(n.label)}</text></g>`;
-  }
-
-  graphSvg.innerHTML = svgParts;
-  graphSvg.querySelectorAll(".graph-node").forEach((g) => {
-    g.addEventListener("click", () => {
-      const node = GRAPH_NODES.find((n) => n.id === g.dataset.id);
-      if (!node) return;
-      if (nodeInspectorTitle) nodeInspectorTitle.textContent = node.label;
-      if (nodeInspectorType) nodeInspectorType.textContent = node.type.toUpperCase();
-      if (nodeInspectorMeta) nodeInspectorMeta.textContent = node.meta;
-      const connected = GRAPH_EDGES.filter((e) => e.from === node.id || e.to === node.id);
-      if (nodeInspectorLinks) {
-        nodeInspectorLinks.innerHTML = connected.map((e) => {
-          const otherId = e.from === node.id ? e.to : e.from;
-          const other = GRAPH_NODES.find((x) => x.id === otherId);
-          return `<li><strong>${escapeHtml(e.label)}</strong> → ${escapeHtml(other ? other.label : otherId)}</li>`;
-        }).join("");
-      }
-    });
-  });
+  graphSvg.innerHTML = `<text x="50%" y="50%" text-anchor="middle" fill="#64748b" font-size="14">No documents uploaded yet.</text>`;
 }
 
 function renderSummaryOptions() {
-  if (!summaryDocSelect) return;
-  const prev = summaryDocSelect.value;
-  summaryDocSelect.innerHTML = `<option value="all">Cross-Document Summary</option>` +
-    documents.map((d) => `<option value="${escapeHtml(d.name)}">${escapeHtml(d.name)}</option>`).join("");
-  if (Array.from(summaryDocSelect.options).some((o) => o.value === prev)) summaryDocSelect.value = prev;
+  if (summaryDocSelect) {
+    const prev = summaryDocSelect.value;
+    summaryDocSelect.innerHTML = `<option value="all">Cross-Document Summary</option>` +
+      documents.map((d) => `<option value="${escapeHtml(d.name)}">${escapeHtml(d.name)}</option>`).join("");
+    if (Array.from(summaryDocSelect.options).some((o) => o.value === prev)) summaryDocSelect.value = prev;
+  }
+
+  const quizDocSelect = document.getElementById("quizDocSelect");
+  if (quizDocSelect) {
+    const prevQ = quizDocSelect.value;
+    quizDocSelect.innerHTML = `<option value="all">All Uploaded PDFs</option>` +
+      documents.map((d) => `<option value="${escapeHtml(d.name)}">${escapeHtml(d.name)}</option>`).join("");
+    if (Array.from(quizDocSelect.options).some((o) => o.value === prevQ)) quizDocSelect.value = prevQ;
+  }
 }
 
 function renderAnalytics() {
-  const totalWords = documents.reduce((s, d) => s + d.words, 0);
-  const totalChunks = documents.reduce((s, d) => s + d.chunks, 0);
-  const avgFk = documents.length ? (documents.reduce((s, d) => s + d.fk, 0) / documents.length).toFixed(1) : "0.0";
+  const totalWords = documents.reduce((s, d) => s + (d.words || 0), 0);
+  const totalChunks = documents.reduce((s, d) => s + (d.chunks || 0), 0);
+  const avgFk = documents.length
+    ? (documents.reduce((s, d) => s + (d.fk || 0), 0) / documents.length).toFixed(1)
+    : "0.0";
   const kpiDocs = document.getElementById("kpiDocs");
   const kpiWords = document.getElementById("kpiWords");
   const kpiChunks = document.getElementById("kpiChunks");
@@ -1031,7 +849,7 @@ function renderAnalytics() {
   renderSummary();
   if (statsTableBody) {
     statsTableBody.innerHTML = documents.length
-      ? documents.map((d) => `<tr><td><strong>${escapeHtml(d.name)}</strong></td><td>${d.pages}</td><td>${d.words.toLocaleString()}</td><td>${d.avgSent} words</td><td>${d.fre}</td><td><span class="grade-pill">${d.fk}</span></td></tr>`).join("")
+      ? documents.map((d) => `<tr><td><strong>${escapeHtml(d.name)}</strong></td><td>${d.pages}</td><td>${(d.words || 0).toLocaleString()}</td><td>${d.avgSent || 0} words</td><td>${d.fre || 0}</td><td><span class="grade-pill">${d.fk || 0}</span></td></tr>`).join("")
       : `<tr><td colspan="6">No documents loaded.</td></tr>`;
   }
   if (isTabActive("analytics")) renderCharts();
@@ -1043,50 +861,15 @@ function renderSummary() {
     summaryText.textContent = "Upload documents on Home to generate a summary.";
     return;
   }
-  const len = summaryLen ? summaryLen.value : "medium";
   const sel = summaryDocSelect ? summaryDocSelect.value : "all";
-  const map = {
-    short: "The corpus focuses on dense retrieval (DPR), grounded generation (RAG), and long-context positional recall drops.",
-    medium: "Lewis et al. (2020) pair dense retrieval with seq2seq generation to cut hallucinations, Karpukhin et al. (2020) introduce dual-encoder BERT retrieval over FAISS, and Liu et al. (2024) show LLMs lose track of mid-context evidence.",
-    detailed: "This multi-paper corpus bridges three stages of grounded QA: (1) learned dense passage indexing in FAISS, (2) RAG conditioning to improve factuality without retraining model weights, and (3) positional attention analysis motivating selective Cross-Encoder re-ranking."
-  };
   summaryText.textContent = sel === "all"
-    ? map[len]
-    : `Preview ${len} summary for "${sel}".`;
+    ? "Click 'Refresh Analysis' to generate a summary from your indexed documents."
+    : `Click 'Refresh Analysis' to summarize "${sel}".`;
 }
 
 function renderCharts() {
   if (typeof Plotly === "undefined") return;
-  const n = topN ? Number(topN.value) : 8;
-  const dark = document.documentElement.getAttribute("data-theme") === "dark";
-  const fg = dark ? "#e2e8f0" : "#0f172a";
-  const grid = dark ? "rgba(148,163,184,0.16)" : "rgba(15,23,42,0.08)";
-  const base = { paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)", font: { color: fg, size: 11 }, margin: { t: 12, r: 16, b: 48, l: 48 }, xaxis: { gridcolor: grid }, yaxis: { gridcolor: grid } };
-
-  const kw = [
-    ["dense passage retrieval", 0.78], ["retrieval augmented gen", 0.74], ["long context window", 0.69],
-    ["semantic vector search", 0.66], ["non-parametric memory", 0.62], ["dual encoder bert", 0.59],
-    ["factual hallucinations", 0.56], ["faiss mips index", 0.53], ["top-k reranking", 0.5],
-    ["positional recall drop", 0.48], ["smart chunk overlap", 0.45], ["citation verification", 0.43]
-  ].slice(0, n).reverse();
-
-  Plotly.newPlot("keywordChart", [{ type: "bar", orientation: "h", x: kw.map((d) => d[1]), y: kw.map((d) => d[0]), marker: { color: "#5b52f0" } }], { ...base, margin: { t: 10, r: 16, b: 36, l: 158 } }, { responsive: true, displayModeBar: false });
-
-  const mode = topicCount ? topicCount.value : "auto";
-  if (topicChartTitle) topicChartTitle.textContent = mode === "auto" ? "Topic Clusters (BERTopic)" : `Topic Clusters (K-Means, k=${mode})`;
-  const sets = {
-    auto: [["Dense Retrieval", 34], ["RAG Generation", 28], ["Long-Context", 24], ["Evaluation", 14]],
-    "3": [["Retrieval & FAISS", 41], ["Grounded QA", 33], ["Long-Context", 26]],
-    "4": [["Dense Vectors", 31], ["RAG Decoding", 27], ["Context Drop", 25], ["Benchmarks", 17]],
-    "5": [["FAISS", 24], ["RAG", 23], ["Context Drop", 22], ["Datasets", 18], ["Hybrid BM25", 13]]
-  };
-  const topics = sets[mode] || sets.auto;
-  Plotly.newPlot("topicChart", [{ type: "bar", x: topics.map((t) => t[0]), y: topics.map((t) => t[1]), marker: { color: ["#5b52f0", "#0d9488", "#3b66f5", "#f59e0b", "#f43f5e"] } }], base, { responsive: true, displayModeBar: false });
-
-  const ner = [["RAG", 64], ["BERT", 48], ["DPR", 44], ["Wikipedia", 36], ["FAISS", 31], ["BART", 29], ["BM25", 27], ["SQuAD", 25]].slice(0, n);
-  Plotly.newPlot("nerChart", [{ type: "bar", x: ner.map((d) => d[0]), y: ner.map((d) => d[1]), marker: { color: "#0d9488" } }], base, { responsive: true, displayModeBar: false });
-
-  Plotly.newPlot("sentimentChart", [{ type: "pie", hole: 0.54, labels: ["Technical (Neutral)", "Positive Findings", "Limitations"], values: [68, 21, 11], marker: { colors: ["#5b52f0", "#10b981", "#f43f5e"] }, textfont: { color: "#fff" } }], { ...base, margin: { t: 10, r: 10, b: 10, l: 10 }, showlegend: true, legend: { orientation: "h", y: -0.05, font: { color: fg } } }, { responsive: true, displayModeBar: false });
+  if (documents.length === 0) return;
 }
 
 function renderEvalStats() {
@@ -1189,16 +972,14 @@ function showToast(msg, type) {
 }
 
 function escapeHtml(str) {
-  return String(str)
-    .replaceAll("&", "\x26amp;")
-    .replaceAll("<", "\x26lt;")
-    .replaceAll(">", "\x26gt;")
-    .replaceAll('"', "\x26quot;")
-    .replaceAll("'", "\x26#39;");
-}
-
-function sleep(ms) {
-  return new Promise((r) => setTimeout(r, ms));
+  const map = {
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  };
+  return String(str).replace(/[&<>"']/g, (ch) => map[ch]);
 }
 
 async function runSummarizeAll() {
@@ -1229,7 +1010,7 @@ async function runSummarizeAll() {
       try {
         const res = await fetch(`${apiBase}/export/notes`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: getAuthHeaders({ "Content-Type": "application/json" }),
           body: JSON.stringify({
             history: typeof queryHistory !== "undefined" ? queryHistory : [],
             include_quiz: true
@@ -1259,7 +1040,10 @@ async function runSummarizeAll() {
 
   const body = document.getElementById("summaryModalBody");
   try {
-    const res = await fetch(`${apiBase}/summarize`, { method: "POST" });
+    const res = await fetch(`${apiBase}/summarize`, {
+      method: "POST",
+      headers: getAuthHeaders()
+    });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
 
@@ -1416,7 +1200,9 @@ async function runSummarizeAll() {
     }
 
     const apiBase = (typeof API_BASE !== "undefined") ? API_BASE : "http://127.0.0.1:8000";
-    fetch(`${apiBase}/documents/${encodeURIComponent(fileName)}`)
+    fetch(`${apiBase}/documents/${encodeURIComponent(fileName)}`, {
+      headers: getAuthHeaders()
+    })
       .then((res) => {
         if (!res.ok) throw new Error("Backend file not found");
         return res.blob();
@@ -1469,64 +1255,6 @@ async function runSummarizeAll() {
 })();
 
 (() => {
-  const FALLBACK_QUIZ = [
-    {
-      question: "How does Retrieval-Augmented Generation (RAG) primarily reduce hallucinations?",
-      options: [
-        "By increasing the model's parameter count during inference",
-        "By grounding generated answers in retrieved external document passages",
-        "By removing the attention mechanism from the transformer",
-        "By training exclusively on synthetic dialogue data"
-      ],
-      answer: 1,
-      explanation: "RAG retrieves relevant passages from an external corpus and supplies them as context so answers stay grounded in evidence."
-    },
-    {
-      question: "What does DPR (Dense Passage Retrieval) use to encode questions and passages?",
-      options: [
-        "A single TF-IDF matrix",
-        "A dual-encoder BERT architecture producing dense vectors",
-        "A rule-based regex matcher",
-        "A K-Means centroid table"
-      ],
-      answer: 1,
-      explanation: "DPR uses two separate BERT encoders trained to maximize similarity between relevant question-passage pairs."
-    },
-    {
-      question: "What is the 'Lost in the Middle' phenomenon in long-context LLMs?",
-      options: [
-        "Models lose formatting tokens at the end of a prompt",
-        "Models recall information well at the start and end, but struggle in the middle",
-        "Models cannot process more than 512 tokens total",
-        "Models skip the first sentence of every PDF"
-      ],
-      answer: 1,
-      explanation: "Liu et al. (2024) showed a U-shaped curve where LLMs perform worst on evidence placed in the middle of long contexts."
-    },
-    {
-      question: "Which metric measures how early the first relevant document appears in ranked retrieval results?",
-      options: [
-        "Flesch Reading Ease",
-        "Mean Reciprocal Rank (MRR)",
-        "Cosine Distance Variance",
-        "Token Perplexity"
-      ],
-      answer: 1,
-      explanation: "MRR averages 1/rank of the first relevant result across queries."
-    },
-    {
-      question: "Why is chunk overlap commonly used when splitting research PDFs for RAG?",
-      options: [
-        "To double the GPU memory usage",
-        "To preserve context and sentences that span across chunk boundaries",
-        "To remove duplicate headers from the PDF",
-        "To encrypt the vector database"
-      ],
-      answer: 1,
-      explanation: "Overlap ensures key ideas are not cut in half between consecutive chunks."
-    }
-  ];
-
   const quizList = document.getElementById("quizList");
   const scoreVal = document.getElementById("quizScoreVal");
   const totalVal = document.getElementById("quizTotalVal");
@@ -1543,6 +1271,11 @@ async function runSummarizeAll() {
     if (scoreVal) scoreVal.textContent = "0";
     if (totalVal) totalVal.textContent = String(questions.length);
     quizList.innerHTML = "";
+
+    if (!questions.length) {
+      quizList.innerHTML = `<div class="empty-state">No quiz questions yet. Click "Generate Quiz" after uploading documents.</div>`;
+      return;
+    }
 
     questions.forEach((item, idx) => {
       const card = document.createElement("div");
@@ -1580,22 +1313,25 @@ async function runSummarizeAll() {
   async function loadQuiz() {
     const countEl = document.getElementById("quizCount");
     const diffEl = document.getElementById("quizDifficulty");
+    const docEl = document.getElementById("quizDocSelect");
     const count = countEl ? Number(countEl.value) : 5;
     const difficulty = diffEl ? diffEl.value : "medium";
+    const doc_name = docEl ? docEl.value : "all";
     const apiBase = (typeof API_BASE !== "undefined") ? API_BASE : "http://127.0.0.1:8000";
     genBtn.disabled = true;
     genBtn.textContent = "Generating...";
     try {
       const res = await fetch(`${apiBase}/quiz`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ count, difficulty })
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ count, difficulty, doc_name })
       });
       if (!res.ok) throw new Error("API unavailable");
       const data = await res.json();
-      renderQuiz(data.questions || FALLBACK_QUIZ.slice(0, count));
+      renderQuiz(Array.isArray(data.questions) ? data.questions : []);
     } catch (e) {
-      renderQuiz(FALLBACK_QUIZ.slice(0, count));
+      renderQuiz([]);
+      if (typeof showToast === "function") showToast("Could not generate quiz. Check FastAPI.", "warn");
     } finally {
       genBtn.disabled = false;
       genBtn.textContent = "Generate Quiz";
@@ -1603,8 +1339,8 @@ async function runSummarizeAll() {
   }
 
   genBtn.addEventListener("click", loadQuiz);
-  if (retryBtn) retryBtn.addEventListener("click", () => renderQuiz(currentQuestions.length ? currentQuestions : FALLBACK_QUIZ));
-  renderQuiz(FALLBACK_QUIZ);
+  if (retryBtn) retryBtn.addEventListener("click", () => renderQuiz(currentQuestions));
+  renderQuiz([]);
 })();
 
 (() => {
@@ -1618,7 +1354,10 @@ async function runSummarizeAll() {
   async function runLiveAnalysis() {
     const apiBase = (typeof API_BASE !== "undefined") ? API_BASE : "http://127.0.0.1:8000";
     try {
-      const res = await fetch(`${apiBase}/analyze`, { method: "POST" });
+      const res = await fetch(`${apiBase}/analyze`, {
+        method: "POST",
+        headers: getAuthHeaders()
+      });
       if (!res.ok) throw new Error("Analyze API unavailable");
       const data = await res.json();
 
@@ -1628,9 +1367,11 @@ async function runSummarizeAll() {
       if (summaryTextEl && data.summary) summaryTextEl.textContent = data.summary;
 
       if (statsBody && Array.isArray(data.stats)) {
-        statsBody.innerHTML = data.stats
-          .map((s) => `<tr><td><strong>${s.document}</strong></td><td>${s.pages}</td><td>${s.words}</td><td>${s.avg_sentence} words</td><td>${s.flesch_ease}</td><td><span class="grade-pill">Grade ${s.fk_grade}</span></td></tr>`)
-          .join("");
+        statsBody.innerHTML = data.stats.length
+          ? data.stats
+              .map((s) => `<tr><td><strong>${s.document}</strong></td><td>${s.pages}</td><td>${s.words}</td><td>${s.avg_sentence} words</td><td>${s.flesch_ease}</td><td><span class="grade-pill">Grade ${s.fk_grade}</span></td></tr>`)
+              .join("")
+          : `<tr><td colspan="6">No documents loaded.</td></tr>`;
       }
 
       if (typeof showToast === "function") {
@@ -1638,7 +1379,7 @@ async function runSummarizeAll() {
       }
     } catch (e) {
       if (typeof showToast === "function") {
-        showToast("Backend offline — showing sample analytics.", "warn");
+        showToast("Backend offline — could not refresh analytics.", "warn");
       }
     }
   }

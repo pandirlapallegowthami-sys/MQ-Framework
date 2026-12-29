@@ -636,9 +636,12 @@
           <div class="panel-header">
             <div>
               <h2>Auto Quiz Generator</h2>
-              <p class="panel-sub">Test your understanding with interactive MCQs generated from your research corpus</p>
+              <p class="panel-sub">Test your understanding with interactive MCQs generated from your uploaded PDFs</p>
             </div>
             <div class="panel-header-actions">
+              <select id="quizDocSelect" class="select-input" aria-label="Select PDF for quiz">
+                <option value="all">All Uploaded PDFs</option>
+              </select>
               <select id="quizDifficulty" class="select-input">
                 <option value="easy">Easy</option>
                 <option value="medium" selected>Medium</option>
