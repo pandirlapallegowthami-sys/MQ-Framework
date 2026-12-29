@@ -1,16 +1,19 @@
+import json
 import math
 import os
 import random
 import re
 from collections import Counter
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
+from deep_translator import GoogleTranslator
 from docx import Document as DocxDocument
 import faiss
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, PlainTextResponse
+from langdetect import LangDetectException, detect
 import numpy as np
 from pydantic import BaseModel
 import pymupdf
@@ -21,8 +24,13 @@ from auth import router as auth_router
 BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 UPLOAD_DIR = DATA_DIR / "uploads"
+FAISS_DIR = DATA_DIR / "faiss_index"
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+FAISS_DIR.mkdir(parents=True, exist_ok=True)
+
+INDEX_PATH = FAISS_DIR / "index.faiss"
+META_PATH = FAISS_DIR / "metadata.json"
 
 EMBED_MODEL_NAME = "all-MiniLM-L6-v2"
 RERANK_MODEL_NAME = "cross-encoder/ms-marco-MiniLM-L-6-v2"
@@ -41,7 +49,7 @@ app.add_middleware(
 # Register /auth/register, /auth/login, /auth/me, /auth/logout
 app.include_router(auth_router)
 
-# Lazy-loaded models and in-memory FAISS index
+# Lazy-loaded models and FAISS index
 _embed_model: SentenceTransformer | None = None
 _reranker: CrossEncoder | None = None
 index: faiss.IndexFlatIP | None = None
@@ -61,6 +69,40 @@ def get_reranker() -> CrossEncoder:
     if _reranker is None:
         _reranker = CrossEncoder(RERANK_MODEL_NAME)
     return _reranker
+
+
+def save_persisted_index():
+    if index is not None and chunks:
+        faiss.write_index(index, str(INDEX_PATH))
+        META_PATH.write_text(
+            json.dumps({"chunks": chunks, "doc_stats": doc_stats}, ensure_ascii=False),
+            encoding="utf-8",
+        )
+    else:
+        if INDEX_PATH.exists():
+            INDEX_PATH.unlink()
+        if META_PATH.exists():
+            META_PATH.unlink()
+
+
+@app.on_event("startup")
+def load_persisted_index():
+    global index, chunks, doc_stats
+    if INDEX_PATH.is_file() and META_PATH.is_file():
+        try:
+            data = json.loads(META_PATH.read_text(encoding="utf-8"))
+            loaded_chunks = data.get("chunks", [])
+            loaded_stats = data.get("doc_stats", [])
+            loaded_index = faiss.read_index(str(INDEX_PATH))
+            if loaded_index.ntotal == len(loaded_chunks) and len(loaded_chunks) > 0:
+                index = loaded_index
+                chunks = loaded_chunks
+                doc_stats = loaded_stats
+                print(
+                    f"[Startup] Loaded {len(doc_stats)} doc(s), {len(chunks)} chunks from FAISS."
+                )
+        except Exception as e:
+            print(f"[Startup] Could not load persisted index: {e}")
 
 
 def clean_text(text: str) -> str:
@@ -144,6 +186,26 @@ def logit_to_confidence(raw_score: float) -> float:
     return round(1.0 / (1.0 + math.exp(-clamped)), 4)
 
 
+def detect_query_language(text: str) -> str:
+    try:
+        lang = detect(text)
+        return lang.lower() if lang else "en"
+    except LangDetectException:
+        return "en"
+
+
+def translate_text(text: str, target_lang: str, source_lang: str = "auto") -> str:
+    if not text or target_lang == source_lang:
+        return text
+    try:
+        translated = GoogleTranslator(source=source_lang, target=target_lang).translate(
+            text
+        )
+        return translated or text
+    except Exception:
+        return text
+
+
 class AskRequest(BaseModel):
     question: str
     top_k: int = 5
@@ -172,7 +234,6 @@ def health():
     }
 
 
-# Returns indexed docs + any saved files from data/uploads/ (survives refresh/restart)
 @app.get("/documents")
 def list_documents():
     known_names = {d["name"] for d in doc_stats}
@@ -197,7 +258,6 @@ def list_documents():
     }
 
 
-# Download Document Endpoint: searches data/uploads/ FIRST, then data/
 @app.get("/documents/{filename}")
 def download_document(filename: str):
     safe_name = os.path.basename(filename)
@@ -215,7 +275,6 @@ def download_document(filename: str):
     )
 
 
-# Delete Document Endpoint (disk + in-memory index/chunks/doc_stats)
 @app.delete("/documents/{filename}")
 def delete_document(filename: str):
     global index, chunks, doc_stats
@@ -234,7 +293,6 @@ def delete_document(filename: str):
     if not deleted_file and len(chunks) == old_len:
         raise HTTPException(status_code=404, detail=f"'{safe_name}' not found.")
 
-    # Rebuild FAISS index if chunks still remain
     if chunks:
         embed_model = get_embed_model()
         embeddings = embed_model.encode(
@@ -246,6 +304,8 @@ def delete_document(filename: str):
         index = new_index
     else:
         index = None
+
+    save_persisted_index()
 
     return {
         "status": "deleted",
@@ -312,6 +372,8 @@ async def upload_documents(
     chunks = new_chunks
     doc_stats = new_stats
 
+    save_persisted_index()
+
     return {
         "message": f"Indexed {len(doc_stats)} file(s) ({len(chunks)} chunks, chunk={chunk_size}, overlap={overlap}).",
         "documents": doc_stats,
@@ -321,8 +383,8 @@ async def upload_documents(
 
 @app.post("/ask")
 def ask_question(payload: AskRequest):
-    question = payload.question.strip()
-    if not question:
+    original_question = payload.question.strip()
+    if not original_question:
         raise HTTPException(status_code=400, detail="Question cannot be empty.")
 
     if index is None or not chunks:
@@ -330,26 +392,39 @@ def ask_question(payload: AskRequest):
             status_code=400, detail="No documents indexed yet. Upload files first."
         )
 
+    # Auto-detect language from typed text or voice transcript
+    detected_lang = detect_query_language(original_question)
+    if detected_lang != "en":
+        search_question = translate_text(
+            original_question, target_lang="en", source_lang="auto"
+        )
+    else:
+        search_question = original_question
+
     top_k = max(1, min(int(payload.top_k), len(chunks)))
     candidate_k = min(len(chunks), max(top_k * 3, 15))
 
     embed_model = get_embed_model()
-    q_emb = embed_model.encode([question], normalize_embeddings=True)
+    q_emb = embed_model.encode([search_question], normalize_embeddings=True)
     q_vec = np.asarray(q_emb, dtype=np.float32)
 
     _, raw_indices = index.search(q_vec, candidate_k)
     valid_indices = [int(i) for i in raw_indices[0] if 0 <= int(i) < len(chunks)]
 
     if not valid_indices:
+        msg = "Information not available in the uploaded documents."
+        if detected_lang != "en":
+            msg = translate_text(msg, target_lang=detected_lang, source_lang="en")
         return {
-            "answer": "Information not available in the uploaded documents.",
+            "answer": msg,
             "abstained": True,
             "confidence": 0.0,
+            "detected_language": detected_lang,
             "citations": [],
         }
 
     reranker = get_reranker()
-    pairs = [(question, chunks[i]["text"]) for i in valid_indices]
+    pairs = [(search_question, chunks[i]["text"]) for i in valid_indices]
     raw_scores = np.atleast_1d(reranker.predict(pairs))
 
     ranked = sorted(
@@ -363,10 +438,14 @@ def ask_question(payload: AskRequest):
     confidence = logit_to_confidence(best_score)
 
     if confidence < ABSTENTION_THRESHOLD:
+        msg = "Information not available in the uploaded documents. The retrieval score fell below the abstention threshold."
+        if detected_lang != "en":
+            msg = translate_text(msg, target_lang=detected_lang, source_lang="en")
         return {
-            "answer": "Information not available in the uploaded documents. The retrieval score fell below the abstention threshold.",
+            "answer": msg,
             "abstained": True,
             "confidence": confidence,
+            "detected_language": detected_lang,
             "citations": [],
         }
 
@@ -390,10 +469,15 @@ def ask_question(payload: AskRequest):
                 excerpt += "..."
             answer_parts.append(excerpt)
 
+    answer = " ".join(answer_parts)
+    if detected_lang != "en" and answer:
+        answer = translate_text(answer, target_lang=detected_lang, source_lang="en")
+
     return {
-        "answer": " ".join(answer_parts),
+        "answer": answer,
         "abstained": False,
         "confidence": confidence,
+        "detected_language": detected_lang,
         "citations": citations,
     }
 
@@ -497,7 +581,6 @@ def compute_readability(text: str):
 
 @app.post("/analyze")
 def analyze_documents():
-    # Uses indexed in-memory chunks if available, otherwise falls back to sample text
     doc_texts = {}
     for c in chunks:
         name = c.get("doc") or c.get("source") or c.get("filename") or "Uploaded_Document.pdf"
@@ -644,7 +727,6 @@ def get_evidence_graph():
     }
 
 
-# Summarize all currently indexed documents
 @app.post("/summarize")
 def summarize_all():
     if not chunks:
@@ -681,8 +763,6 @@ def summarize_all():
     return {"count": len(summaries), "summaries": summaries}
 
 
-from typing import Optional
-
 class ExportNotesRequest(BaseModel):
     history: Optional[list[dict]] = None
     include_quiz: bool = False
@@ -691,7 +771,6 @@ class ExportNotesRequest(BaseModel):
 def build_notes_markdown(history: list[dict] | None = None, include_quiz: bool = False) -> str:
     lines = ["# MQ Framework - Study & Corpus Notes\n"]
 
-    # 1. Indexed Documents
     lines.append("## 1. Indexed Documents\n")
     if chunks:
         by_doc: dict[str, list[dict]] = {}
@@ -708,7 +787,6 @@ def build_notes_markdown(history: list[dict] | None = None, include_quiz: bool =
     else:
         lines.append("_No indexed documents found. Upload files first._\n")
 
-    # 2. Q&A History (sent from browser localStorage)
     if history:
         lines.append("## 2. Q&A History\n")
         for i, item in enumerate(history, start=1):
@@ -720,7 +798,6 @@ def build_notes_markdown(history: list[dict] | None = None, include_quiz: bool =
             lines.append(f"- **Time:** {t} | **Confidence:** {conf}\n")
             lines.append(f"- **Answer:** {a}\n")
 
-    # 3. Sample Quiz Review
     if include_quiz:
         lines.append("## 3. Practice Quiz Review\n")
         for i, q in enumerate(SAMPLE_QUIZ, start=1):

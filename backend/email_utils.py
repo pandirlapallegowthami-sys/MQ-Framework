@@ -1,9 +1,12 @@
 import os
 import smtplib
+from pathlib import Path
 from email.message import EmailMessage
 from dotenv import load_dotenv
 
-load_dotenv()
+# Load .env from the main project folder
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
 
 SMTP_EMAIL = os.getenv("SMTP_EMAIL")
 SMTP_PASSWORD = os.getenv("SMTP_PASSWORD")
