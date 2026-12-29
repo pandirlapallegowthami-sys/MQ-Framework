@@ -64,15 +64,15 @@ const SAMPLE_GAPS = [
 ];
 
 const GRAPH_NODES = [
-  { id: "rag", label: "RAG 2020", type: "paper", x: 150, y: 120, meta: "Lewis et al., 2020 â€¢ 19 pages â€¢ Parametric + non-parametric QA" },
-  { id: "dpr", label: "DPR 2020", type: "paper", x: 150, y: 270, meta: "Karpukhin et al., 2020 â€¢ 13 pages â€¢ Dual BERT dense retriever" },
-  { id: "liu", label: "Liu 2024", type: "paper", x: 380, y: 315, meta: "Liu et al., 2024 â€¢ 18 pages â€¢ Long-context positional drop" },
+  { id: "rag", label: "RAG 2020", type: "paper", x: 150, y: 120, meta: "Lewis et al., 2020 • 19 pages • Parametric + non-parametric QA" },
+  { id: "dpr", label: "DPR 2020", type: "paper", x: 150, y: 270, meta: "Karpukhin et al., 2020 • 13 pages • Dual BERT dense retriever" },
+  { id: "liu", label: "Liu 2024", type: "paper", x: 380, y: 315, meta: "Liu et al., 2024 • 18 pages • Long-context positional drop" },
   { id: "bart", label: "BART Seq2Seq", type: "method", x: 345, y: 75, meta: "Generative sequence-to-sequence answer synthesis" },
   { id: "faiss", label: "FAISS Index", type: "method", x: 360, y: 195, meta: "Fast inner-product dense vector similarity search" },
   { id: "squad", label: "SQuAD", type: "dataset", x: 565, y: 250, meta: "Exact lexical-overlap QA benchmark" },
   { id: "nq", label: "Natural Qs", type: "dataset", x: 565, y: 120, meta: "Open-domain Wikipedia question answering dataset" },
-  { id: "c1", label: "Cuts Hallucinations", type: "claim", x: 615, y: 55, meta: "Claim â€¢ Verified by DeBERTa NLI (94% support)" },
-  { id: "c2", label: "Mid-Context Drop", type: "claim", x: 615, y: 345, meta: "Claim â€¢ Contradicts unlimited context-expansion assumption" }
+  { id: "c1", label: "Cuts Hallucinations", type: "claim", x: 615, y: 55, meta: "Claim • Verified by DeBERTa NLI (94% support)" },
+  { id: "c2", label: "Mid-Context Drop", type: "claim", x: 615, y: 345, meta: "Claim • Contradicts unlimited context-expansion assumption" }
 ];
 
 const GRAPH_EDGES = [
@@ -229,7 +229,7 @@ function init() {
   document.querySelectorAll(".hero-chip").forEach((chip) => {
     chip.addEventListener("click", () => {
       const action = chip.dataset.action;
-      if (action === "summarize") switchTab("analytics");
+      if (action === "summarize") runSummarizeAll();
       if (action === "conflicts") switchTab("conflicts");
       if (action === "gaps") switchTab("graph");
       if (action === "eval") switchTab("eval");
@@ -250,13 +250,21 @@ function init() {
   }
 
   if (fileList) {
-    fileList.addEventListener("click", (e) => {
+    fileList.addEventListener("click", async (e) => {
       const btn = e.target.closest(".remove-btn");
       if (!btn) return;
-      const removed = documents.splice(Number(btn.dataset.index), 1)[0];
+      const idx = Number(btn.dataset.index);
+      const removed = documents.splice(idx, 1)[0];
       renderFiles();
       renderSummaryOptions();
       renderAnalytics();
+
+      if (removed && !useMock && removed.source !== "sample") {
+        try {
+          await fetch(`${API_BASE}/documents/${encodeURIComponent(removed.name)}`, { method: "DELETE" });
+        } catch (err) { /* ignore if not on backend */ }
+      }
+
       setIndexStatus("File list updated. Click Process & Index.", true);
       if (removed) showToast(`Removed ${removed.name}`, "warn");
     });
@@ -596,15 +604,15 @@ async function checkBackendOnStartup() {
     const count = Array.isArray(data.documents) ? data.documents.length : 0;
     setIndexStatus(
       count > 0
-        ? `FastAPI live â€¢ ${count} file(s) already indexed.`
-        : "FastAPI live â€¢ Upload a file & click Process & Index.",
+        ? `FastAPI live • ${count} file(s) already indexed.`
+        : "FastAPI live • Upload a file & click Process & Index.",
       false
     );
   } catch (e) {
     clearTimeout(timer);
     useMock = true;
     updateModeUI();
-    setIndexStatus("Backend offline â€¢ Running in Demo Mode.", true);
+    setIndexStatus("Backend offline • Running in Demo Mode.", true);
   }
 }
 
@@ -728,7 +736,7 @@ function renderFiles() {
   fileList.innerHTML = documents
     .map((d, i) => {
       const ext = d.name.split(".").pop().toLowerCase();
-      return `<li class="file-item"><span class="file-badge ${escapeHtml(ext)}">${escapeHtml(ext)}</span><div class="file-meta"><div class="file-name" title="${escapeHtml(d.name)}">${escapeHtml(d.name)}</div><div class="file-info">${d.pages} pages â€¢ ~${d.chunks} chunks</div></div><button type="button" class="remove-btn" data-index="${i}" title="Remove">Ã—</button></li>`;
+      return `<li class="file-item"><span class="file-badge ${escapeHtml(ext)}">${escapeHtml(ext)}</span><div class="file-meta"><div class="file-name" title="${escapeHtml(d.name)}">${escapeHtml(d.name)}</div><div class="file-info">${d.pages} pages • ~${d.chunks} chunks</div></div><button type="button" class="remove-btn" data-index="${i}" title="Remove">×</button></li>`;
     })
     .join("");
 }
@@ -911,7 +919,7 @@ function appendAssistantMessage(data) {
   const div = document.createElement("div");
   div.className = `msg msg-assistant${data.abstained ? " abstained" : ""}`;
   const pct = Math.round((data.confidence || 0) * 100);
-  const confText = data.abstained ? "Low Confidence â€¢ Abstained" : `Confidence: ${pct}%`;
+  const confText = data.abstained ? "Low Confidence • Abstained" : `Confidence: ${pct}%`;
 
   const limit = topK ? Number(topK.value) : 5;
   const citations = (data.citations || []).slice(0, limit);
@@ -993,7 +1001,7 @@ function renderGraph() {
         nodeInspectorLinks.innerHTML = connected.map((e) => {
           const otherId = e.from === node.id ? e.to : e.from;
           const other = GRAPH_NODES.find((x) => x.id === otherId);
-          return `<li><strong>${escapeHtml(e.label)}</strong> â†’ ${escapeHtml(other ? other.label : otherId)}</li>`;
+          return `<li><strong>${escapeHtml(e.label)}</strong> → ${escapeHtml(other ? other.label : otherId)}</li>`;
         }).join("");
       }
     });
@@ -1153,7 +1161,7 @@ function renderHistory() {
     return;
   }
   historyList.innerHTML = filtered.map(({ item, idx }) => (
-    `<div class="history-card"><div class="history-top"><span>${escapeHtml(item.time)} ${item.latencyMs ? `â€¢ ${(item.latencyMs / 1000).toFixed(2)}s` : ""}</span><div class="history-actions"><span class="conf-badge${item.abstained ? " low" : ""}">${item.abstained ? "Abstained" : `${Math.round((item.confidence || 0) * 100)}%`}</span><button type="button" class="btn-soft rerun-btn" data-index="${idx}">Re-run</button><button type="button" class="remove-btn delete-history-btn" data-index="${idx}">Ã—</button></div></div><div class="history-q">${escapeHtml(item.question)}</div><div class="history-a">${escapeHtml(item.answer)}</div></div>`
+    `<div class="history-card"><div class="history-top"><span>${escapeHtml(item.time)} ${item.latencyMs ? `• ${(item.latencyMs / 1000).toFixed(2)}s` : ""}</span><div class="history-actions"><span class="conf-badge${item.abstained ? " low" : ""}">${item.abstained ? "Abstained" : `${Math.round((item.confidence || 0) * 100)}%`}</span><button type="button" class="btn-soft rerun-btn" data-index="${idx}">Re-run</button><button type="button" class="remove-btn delete-history-btn" data-index="${idx}">×</button></div></div><div class="history-q">${escapeHtml(item.question)}</div><div class="history-a">${escapeHtml(item.answer)}</div></div>`
   )).join("");
 }
 
@@ -1182,15 +1190,99 @@ function showToast(msg, type) {
 
 function escapeHtml(str) {
   return String(str)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
+    .replaceAll("&", "\x26amp;")
+    .replaceAll("<", "\x26lt;")
+    .replaceAll(">", "\x26gt;")
+    .replaceAll('"', "\x26quot;")
+    .replaceAll("'", "\x26#39;");
 }
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
+}
+
+async function runSummarizeAll() {
+  const apiBase = (typeof API_BASE !== "undefined" ? API_BASE : "http://127.0.0.1:8000").replace(/\/$/, "");
+
+  let modal = document.getElementById("summaryModalOverlay");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "summaryModalOverlay";
+    modal.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;";
+    modal.innerHTML = `
+      <div style="background:#fff;border-radius:16px;max-width:680px;width:100%;max-height:80vh;display:flex;flex-direction:column;box-shadow:0 20px 50px rgba(0,0,0,.25);overflow:hidden;font-family:inherit;">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px;border-bottom:1px solid #e2e8f0;background:#f8fafc;">
+          <h3 style="margin:0;font-size:17px;color:#0f172a;">AI Document Summaries</h3>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button type="button" id="exportFullNotesBtn" style="border:none;background:#4f46e5;color:#fff;padding:6px 12px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;">Export Notes (.md)</button>
+            <button type="button" id="closeSummaryModal" style="border:none;background:#e2e8f0;color:#334155;width:30px;height:30px;border-radius:8px;cursor:pointer;font-size:16px;font-weight:700;">×</button>
+          </div>
+        </div>
+        <div id="summaryModalBody" style="padding:18px 20px;overflow-y:auto;line-height:1.55;color:#334155;font-size:14px;">
+          Generating summaries from your indexed documents...
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    document.getElementById("exportFullNotesBtn").addEventListener("click", async () => {
+      try {
+        const res = await fetch(`${apiBase}/export/notes`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            history: typeof queryHistory !== "undefined" ? queryHistory : [],
+            include_quiz: true
+          })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "mq_framework_notes.md";
+        a.click();
+        URL.revokeObjectURL(url);
+        if (typeof showToast === "function") showToast("Exported mq_framework_notes.md!", "success");
+      } catch (err) {
+        if (typeof showToast === "function") showToast(`Export failed: ${err.message}`, "error");
+      }
+    });
+
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal || e.target.id === "closeSummaryModal") modal.style.display = "none";
+    });
+  } else {
+    modal.style.display = "flex";
+    document.getElementById("summaryModalBody").innerHTML = "Generating summaries from your indexed documents...";
+  }
+
+  const body = document.getElementById("summaryModalBody");
+  try {
+    const res = await fetch(`${apiBase}/summarize`, { method: "POST" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    if (!data.summaries || data.summaries.length === 0) {
+      body.innerHTML = `<p style="color:#64748b;">${escapeHtml(data.message || "No indexed documents found. Upload and index files first.")}</p>`;
+      return;
+    }
+
+    body.innerHTML = data.summaries
+      .map(
+        (item) => `
+        <div style="border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;margin-bottom:12px;background:#f8fafc;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="color:#1e293b;">${escapeHtml(item.filename)}</strong>
+            <span style="font-size:12px;color:#4f46e5;background:#e0e7ff;padding:2px 8px;border-radius:99px;">${item.total_chunks} chunks</span>
+          </div>
+          <p style="margin:0;color:#475569;">${escapeHtml(item.summary)}</p>
+        </div>`
+      )
+      .join("");
+  } catch (err) {
+    body.innerHTML = `<p style="color:#dc2626;">Could not fetch summaries: ${escapeHtml(err.message)}. Make sure FastAPI is running on ${escapeHtml(apiBase)}.</p>`;
+  }
 }
 
 (() => {
@@ -1546,7 +1638,7 @@ function sleep(ms) {
       }
     } catch (e) {
       if (typeof showToast === "function") {
-        showToast("Backend offline â€” showing sample analytics.", "warn");
+        showToast("Backend offline — showing sample analytics.", "warn");
       }
     }
   }

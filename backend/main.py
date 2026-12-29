@@ -10,7 +10,7 @@ from docx import Document as DocxDocument
 import faiss
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 import numpy as np
 from pydantic import BaseModel
 import pymupdf
@@ -213,6 +213,46 @@ def download_document(filename: str):
         status_code=404,
         detail=f"File '{safe_name}' not found in data/uploads or data folder.",
     )
+
+
+# Delete Document Endpoint (disk + in-memory index/chunks/doc_stats)
+@app.delete("/documents/{filename}")
+def delete_document(filename: str):
+    global index, chunks, doc_stats
+
+    safe_name = os.path.basename(filename)
+    target = UPLOAD_DIR / safe_name
+    deleted_file = False
+    if target.is_file():
+        target.unlink()
+        deleted_file = True
+
+    old_len = len(chunks)
+    chunks = [c for c in chunks if c.get("doc") != safe_name]
+    doc_stats = [d for d in doc_stats if d.get("name") != safe_name]
+
+    if not deleted_file and len(chunks) == old_len:
+        raise HTTPException(status_code=404, detail=f"'{safe_name}' not found.")
+
+    # Rebuild FAISS index if chunks still remain
+    if chunks:
+        embed_model = get_embed_model()
+        embeddings = embed_model.encode(
+            [c["text"] for c in chunks], normalize_embeddings=True
+        )
+        emb_matrix = np.asarray(embeddings, dtype=np.float32)
+        new_index = faiss.IndexFlatIP(emb_matrix.shape[1])
+        new_index.add(emb_matrix)
+        index = new_index
+    else:
+        index = None
+
+    return {
+        "status": "deleted",
+        "filename": safe_name,
+        "remaining_docs": len(doc_stats),
+        "remaining_chunks": len(chunks),
+    }
 
 
 @app.post("/upload")
@@ -602,3 +642,115 @@ def get_evidence_graph():
             {"source": "p3", "target": "p1", "relation": "contradicts"},
         ],
     }
+
+
+# Summarize all currently indexed documents
+@app.post("/summarize")
+def summarize_all():
+    if not chunks:
+        return {
+            "count": 0,
+            "summaries": [],
+            "message": "No indexed documents found. Upload files first.",
+        }
+
+    by_doc: dict[str, list[str]] = {}
+    for c in chunks:
+        doc = c.get("doc") or "Unknown"
+        text = (c.get("text") or "").strip()
+        if text:
+            by_doc.setdefault(doc, []).append(text)
+
+    summaries = []
+    for doc, texts in by_doc.items():
+        combined = " ".join(texts[:3])
+        sentences = [
+            s.strip()
+            for s in re.split(r"[.!?]+", combined)
+            if len(s.strip()) > 20
+        ]
+        summary_text = ". ".join(sentences[:4]) + ("." if sentences else "")
+        summaries.append(
+            {
+                "filename": doc,
+                "total_chunks": len(texts),
+                "summary": summary_text or "No readable text available.",
+            }
+        )
+
+    return {"count": len(summaries), "summaries": summaries}
+
+
+from typing import Optional
+
+class ExportNotesRequest(BaseModel):
+    history: Optional[list[dict]] = None
+    include_quiz: bool = False
+
+
+def build_notes_markdown(history: list[dict] | None = None, include_quiz: bool = False) -> str:
+    lines = ["# MQ Framework - Study & Corpus Notes\n"]
+
+    # 1. Indexed Documents
+    lines.append("## 1. Indexed Documents\n")
+    if chunks:
+        by_doc: dict[str, list[dict]] = {}
+        for c in chunks:
+            doc = c.get("doc") or "Unknown"
+            by_doc.setdefault(doc, []).append(c)
+
+        for doc, items in by_doc.items():
+            lines.append(f"### {doc} ({len(items)} chunks)\n")
+            for c in items[:3]:
+                page = c.get("page", "?")
+                snippet = (c.get("text") or "").strip()[:300]
+                lines.append(f"- **Page {page}:** {snippet}...\n")
+    else:
+        lines.append("_No indexed documents found. Upload files first._\n")
+
+    # 2. Q&A History (sent from browser localStorage)
+    if history:
+        lines.append("## 2. Q&A History\n")
+        for i, item in enumerate(history, start=1):
+            q = (item.get("question") or "").strip()
+            a = (item.get("answer") or "").strip()
+            t = item.get("time") or ""
+            conf = f"{round(float(item.get('confidence', 0)) * 100)}%"
+            lines.append(f"### Q{i}: {q}\n")
+            lines.append(f"- **Time:** {t} | **Confidence:** {conf}\n")
+            lines.append(f"- **Answer:** {a}\n")
+
+    # 3. Sample Quiz Review
+    if include_quiz:
+        lines.append("## 3. Practice Quiz Review\n")
+        for i, q in enumerate(SAMPLE_QUIZ, start=1):
+            lines.append(f"### {i}. {q['question']}\n")
+            for o_idx, opt in enumerate(q["options"]):
+                mark = " ✅" if o_idx == q["answer"] else ""
+                lines.append(f"- {opt}{mark}")
+            lines.append(f"\n> **Explanation:** {q['explanation']}\n")
+
+    return "\n".join(lines)
+
+
+@app.get("/export/notes")
+def export_notes():
+    md_content = build_notes_markdown()
+    return PlainTextResponse(
+        content=md_content,
+        media_type="text/markdown",
+        headers={"Content-Disposition": 'attachment; filename="mq_framework_notes.md"'},
+    )
+
+
+@app.post("/export/notes")
+def export_notes_full(payload: ExportNotesRequest):
+    md_content = build_notes_markdown(
+        history=payload.history,
+        include_quiz=payload.include_quiz,
+    )
+    return PlainTextResponse(
+        content=md_content,
+        media_type="text/markdown",
+        headers={"Content-Disposition": 'attachment; filename="mq_framework_notes.md"'},
+    )
