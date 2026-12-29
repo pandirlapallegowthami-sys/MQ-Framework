@@ -6,3 +6,4 @@ __pycache__/
 data/*.pdf
 .env
 data/users.db
+data/uploads/
