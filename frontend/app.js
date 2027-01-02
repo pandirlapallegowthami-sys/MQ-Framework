@@ -9,7 +9,6 @@ const USER_KEY = "mq_auth_user";
 let documents = [];
 let queryHistory = loadHistory();
 let latencySamplesMs = [];
-let activeGraphFilter = "all";
 
 const navPills = document.querySelectorAll(".nav-pill");
 const tabPanels = document.querySelectorAll(".tab-panel");
@@ -29,7 +28,6 @@ const logoutBtnLabel = document.getElementById("logoutBtnLabel");
 
 const heroAskForm = document.getElementById("heroAskForm");
 const heroAskInput = document.getElementById("heroAskInput");
-const homeConflictInspectBtn = document.getElementById("homeConflictInspectBtn");
 const homeFileCount = document.getElementById("homeFileCount");
 const homeTfidfBars = document.getElementById("homeTfidfBars");
 const homeGapList = document.getElementById("homeGapList");
@@ -65,20 +63,6 @@ const viewerNliBadge = document.getElementById("viewerNliBadge");
 const viewerMetaText = document.getElementById("viewerMetaText");
 const viewerSnippet = document.getElementById("viewerSnippet");
 
-const matrixTableBody = document.getElementById("matrixTableBody");
-const exportMatrixCsvBtn = document.getElementById("exportMatrixCsvBtn");
-const conflictsList = document.getElementById("conflictsList");
-const conflictCountBadge = document.getElementById("conflictCountBadge");
-const conflictFilterSelect = document.getElementById("conflictFilterSelect");
-
-const graphSvg = document.getElementById("graphSvg");
-const graphFilterBtns = document.querySelectorAll(".g-filter");
-const nodeInspectorTitle = document.getElementById("nodeInspectorTitle");
-const nodeInspectorType = document.getElementById("nodeInspectorType");
-const nodeInspectorMeta = document.getElementById("nodeInspectorMeta");
-const nodeInspectorLinks = document.getElementById("nodeInspectorLinks");
-const graphGapList = document.getElementById("graphGapList");
-
 const summaryDocSelect = document.getElementById("summaryDocSelect");
 const summaryLen = document.getElementById("summaryLen");
 const topN = document.getElementById("topN");
@@ -88,7 +72,6 @@ const copySummaryBtn = document.getElementById("copySummaryBtn");
 const summaryText = document.getElementById("summaryText");
 const runAnalyticsBtn = document.getElementById("runAnalyticsBtn");
 const exportAnalyticsBtn = document.getElementById("exportAnalyticsBtn");
-const topicChartTitle = document.getElementById("topicChartTitle");
 const statsTableBody = document.getElementById("statsTableBody");
 
 const historySearch = document.getElementById("historySearch");
@@ -154,13 +137,9 @@ function init() {
     chip.addEventListener("click", () => {
       const action = chip.dataset.action;
       if (action === "summarize") runSummarizeAll();
-      if (action === "conflicts") switchTab("conflicts");
-      if (action === "gaps") switchTab("graph");
       if (action === "eval") switchTab("eval");
     });
   });
-
-  if (homeConflictInspectBtn) homeConflictInspectBtn.addEventListener("click", () => switchTab("conflicts"));
 
   if (fileInput) fileInput.addEventListener("change", (e) => addFiles(e.target.files));
   if (dropZone) {
@@ -274,17 +253,6 @@ function init() {
     });
   }
 
-  if (exportMatrixCsvBtn) exportMatrixCsvBtn.addEventListener("click", exportMatrixCsv);
-  if (conflictFilterSelect) conflictFilterSelect.addEventListener("change", renderConflicts);
-  graphFilterBtns.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      graphFilterBtns.forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      activeGraphFilter = btn.dataset.type;
-      renderGraph();
-    });
-  });
-
   if (summaryDocSelect) summaryDocSelect.addEventListener("change", renderSummary);
   if (summaryLen) summaryLen.addEventListener("change", renderSummary);
   if (topN && topNVal) {
@@ -356,9 +324,6 @@ function init() {
   renderHomeSnapshots();
   renderFiles();
   renderWelcomeMessage();
-  renderMatrix();
-  renderConflicts();
-  renderGraph();
   renderSummaryOptions();
   renderAnalytics();
   renderHistory();
@@ -574,7 +539,6 @@ function renderHomeSnapshots() {
   }
   const emptyHtml = `<li class="gap-item"><span class="gap-left"><span class="gap-dot"></span><span>No documents uploaded yet.</span></span></li>`;
   if (homeGapList) homeGapList.innerHTML = emptyHtml;
-  if (graphGapList) graphGapList.innerHTML = emptyHtml;
 }
 
 async function addFiles(fileListObj) {
@@ -795,26 +759,6 @@ function appendAssistantMessage(data) {
   chatMessages.scrollTop = chatMessages.scrollHeight;
 }
 
-function renderMatrix() {
-  if (!matrixTableBody) return;
-  matrixTableBody.innerHTML = `<tr><td colspan="6">No documents loaded yet. Upload documents to compare.</td></tr>`;
-}
-
-function exportMatrixCsv() {
-  showToast("No matrix data to export yet.", "warn");
-}
-
-function renderConflicts() {
-  if (!conflictsList || !conflictCountBadge) return;
-  conflictCountBadge.textContent = "0 conflicts";
-  conflictsList.innerHTML = `<div class="empty-state">No conflicts detected. Upload documents to inspect.</div>`;
-}
-
-function renderGraph() {
-  if (!graphSvg) return;
-  graphSvg.innerHTML = `<text x="50%" y="50%" text-anchor="middle" fill="#64748b" font-size="14">No documents uploaded yet.</text>`;
-}
-
 function renderSummaryOptions() {
   if (summaryDocSelect) {
     const prev = summaryDocSelect.value;
@@ -823,13 +767,14 @@ function renderSummaryOptions() {
     if (Array.from(summaryDocSelect.options).some((o) => o.value === prev)) summaryDocSelect.value = prev;
   }
 
-  const quizDocSelect = document.getElementById("quizDocSelect");
-  if (quizDocSelect) {
-    const prevQ = quizDocSelect.value;
-    quizDocSelect.innerHTML = `<option value="all">All Uploaded PDFs</option>` +
+  ["quizDocSelect", "flashDocSelect", "searchDocSelect"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const prevVal = el.value;
+    el.innerHTML = `<option value="all">All Uploaded PDFs</option>` +
       documents.map((d) => `<option value="${escapeHtml(d.name)}">${escapeHtml(d.name)}</option>`).join("");
-    if (Array.from(quizDocSelect.options).some((o) => o.value === prevQ)) quizDocSelect.value = prevQ;
-  }
+    if (Array.from(el.options).some((o) => o.value === prevVal)) el.value = prevVal;
+  });
 }
 
 function renderAnalytics() {
@@ -1385,4 +1330,114 @@ async function runSummarizeAll() {
   }
 
   if (refreshBtn) refreshBtn.addEventListener("click", runLiveAnalysis);
+})();
+
+// ===== Flashcards =====
+(() => {
+  const grid = document.getElementById("flashcardGrid");
+  const genBtn = document.getElementById("generateFlashBtn");
+  if (!grid || !genBtn) return;
+
+  function renderCards(cards) {
+    if (!cards.length) {
+      grid.innerHTML = `<div class="empty-state">No flashcards yet. Upload a PDF and click "Generate Flashcards".</div>`;
+      return;
+    }
+    grid.innerHTML = cards
+      .map(
+        (c) => `
+        <div class="flash-card" data-flipped="false" style="cursor:pointer;border:1px solid #cbd5e1;border-radius:14px;padding:18px;min-height:130px;display:flex;flex-direction:column;justify-content:space-between;background:rgba(99,102,241,0.06);transition:0.2s;">
+          <div>
+            <div class="fc-label" style="font-size:11px;font-weight:700;color:#4f46e5;text-transform:uppercase;margin-bottom:6px;">Key Term (Click to flip)</div>
+            <div class="fc-front" style="font-size:16px;font-weight:700;">${escapeHtml(c.front)}</div>
+            <div class="fc-back" style="display:none;font-size:13.5px;line-height:1.5;">${escapeHtml(c.back)}</div>
+          </div>
+          <div style="font-size:11.5px;color:#64748b;margin-top:10px;">${escapeHtml(c.doc)} • Page ${escapeHtml(String(c.page))}</div>
+        </div>`
+      )
+      .join("");
+
+    grid.querySelectorAll(".flash-card").forEach((card) => {
+      card.addEventListener("click", () => {
+        const flipped = card.dataset.flipped === "true";
+        card.dataset.flipped = String(!flipped);
+        card.querySelector(".fc-front").style.display = flipped ? "block" : "none";
+        card.querySelector(".fc-back").style.display = flipped ? "none" : "block";
+        card.querySelector(".fc-label").textContent = flipped ? "Key Term (Click to flip)" : "Definition (Click to flip back)";
+      });
+    });
+  }
+
+  genBtn.addEventListener("click", async () => {
+    const doc_name = document.getElementById("flashDocSelect")?.value || "all";
+    const count = Number(document.getElementById("flashCount")?.value || 6);
+    genBtn.disabled = true;
+    genBtn.textContent = "Generating...";
+    try {
+      const res = await fetch(`${API_BASE}/flashcards`, {
+        method: "POST",
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ count, doc_name })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+      renderCards(Array.isArray(data.cards) ? data.cards : []);
+    } catch (err) {
+      renderCards([]);
+      showToast(err.message || "Could not generate flashcards.", "warn");
+    } finally {
+      genBtn.disabled = false;
+      genBtn.textContent = "Generate Flashcards";
+    }
+  });
+
+  renderCards([]);
+})();
+
+// ===== Exact Keyword Search =====
+(() => {
+  const form = document.getElementById("docSearchForm");
+  const input = document.getElementById("docSearchInput");
+  const resultsEl = document.getElementById("docSearchResults");
+  if (!form || !input || !resultsEl) return;
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const query = input.value.trim();
+    const doc_name = document.getElementById("searchDocSelect")?.value || "all";
+    if (!query) return showToast("Enter a keyword to search.", "warn");
+
+    resultsEl.innerHTML = `<div class="empty-state">Searching...</div>`;
+    try {
+      const res = await fetch(`${API_BASE}/search`, {
+        method: "POST",
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ query, doc_name })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.detail || `HTTP ${res.status}`);
+
+      const items = Array.isArray(data.results) ? data.results : [];
+      if (!items.length) {
+        resultsEl.innerHTML = `<div class="empty-state">No matches found for "${escapeHtml(query)}".</div>`;
+        return;
+      }
+
+      const safeRe = new RegExp(`(${query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "gi");
+      resultsEl.innerHTML = items
+        .map((r) => {
+          const highlighted = escapeHtml(r.snippet).replace(
+            safeRe,
+            '<mark style="background:#fde047;color:#0f172a;padding:0 3px;border-radius:4px;">$1</mark>'
+          );
+          return `<div style="border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;">
+            <div style="font-size:12px;font-weight:700;color:#4f46e5;margin-bottom:4px;">${escapeHtml(r.doc)} • Page ${escapeHtml(String(r.page))}</div>
+            <div style="font-size:13.5px;line-height:1.5;">${highlighted}</div>
+          </div>`;
+        })
+        .join("");
+    } catch (err) {
+      resultsEl.innerHTML = `<div class="empty-state">Search error: ${escapeHtml(err.message)}</div>`;
+    }
+  });
 })();

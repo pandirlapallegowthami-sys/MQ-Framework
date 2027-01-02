@@ -49,17 +49,13 @@
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
           <span>Q&A</span>
         </button>
-        <button class="nav-pill" data-tab="matrix" role="tab" aria-selected="false" type="button">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-          <span>Matrix</span>
+        <button class="nav-pill" data-tab="flashcards" role="tab" aria-selected="false" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+          <span>Flashcards</span>
         </button>
-        <button class="nav-pill" data-tab="conflicts" role="tab" aria-selected="false" type="button">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
-          <span>Conflicts</span>
-        </button>
-        <button class="nav-pill" data-tab="graph" role="tab" aria-selected="false" type="button">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
-          <span>Graph</span>
+        <button class="nav-pill" data-tab="search" role="tab" aria-selected="false" type="button">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <span>Search</span>
         </button>
         <button class="nav-pill" data-tab="analytics" role="tab" aria-selected="false" type="button">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-5M12 16V6M17 16v-8"/></svg>
@@ -117,7 +113,7 @@
     <main class="main-container">
       <!-- ================= TAB 1: HOME BENTO DASHBOARD ================= -->
       <section class="tab-panel active" id="tab-home">
-        <!-- Hero Welcome Banner (3D Book + Neural Brain from assets/hero-banner.png) -->
+        <!-- Hero Welcome Banner -->
         <div class="hero-banner">
           <div class="hero-inner">
             <h1>Welcome back! <span class="hero-accent">Ready to analyze your papers?</span></h1>
@@ -125,7 +121,7 @@
 
             <form class="hero-search-bar" id="heroAskForm">
               <svg class="hero-search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-              <input id="heroAskInput" type="text" placeholder="Ask anything across your 3 uploaded research PDFs..." autocomplete="off" />
+              <input id="heroAskInput" type="text" placeholder="Ask anything across your uploaded research PDFs..." autocomplete="off" />
               <button type="button" class="mic-btn" id="heroMicBtn" title="Speak your question" aria-label="Voice input">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v3"/></svg>
               </button>
@@ -140,13 +136,13 @@
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l2.2 5.8L20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2z"/></svg>
                 <span>Summarize All</span>
               </button>
-              <button type="button" class="hero-chip chip-rose" data-action="conflicts">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
-                <span>Find Conflicts</span>
+              <button type="button" class="hero-chip chip-teal" data-jump-tab="flashcards">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+                <span>Flashcards</span>
               </button>
-              <button type="button" class="hero-chip chip-teal" data-action="gaps">
+              <button type="button" class="hero-chip chip-rose" data-jump-tab="search">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                <span>Suggest Gaps</span>
+                <span>Keyword Search</span>
               </button>
               <button type="button" class="hero-chip chip-slate" data-action="eval">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20h16M7 16V9m5 7V5m5 11v-6"/></svg>
@@ -169,7 +165,7 @@
                   <h3>Upload & Index Corpus</h3>
                   <div class="card-sub">
                     <span>Document Repository</span>
-                    <span class="soft-pill" id="homeFileCount">3 files</span>
+                    <span class="soft-pill" id="homeFileCount">0 files</span>
                   </div>
                 </div>
               </div>
@@ -198,7 +194,7 @@
             </button>
           </div>
 
-          <!-- Column 2, Row 1: Verification & Conflicts -->
+          <!-- Column 2, Row 1: Study Tools Snapshot -->
           <div class="bento-card bento-verify">
             <div class="card-head">
               <div class="card-title-row">
@@ -206,8 +202,8 @@
                   <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3zm-1.06 13.54L7.4 12l1.41-1.41 2.12 2.12 4.24-4.24 1.41 1.41-5.64 5.66z"/></svg>
                 </span>
                 <div>
-                  <h3>Verification & Conflicts</h3>
-                  <div class="card-sub">NLI Claims Check</div>
+                  <h3>Verification & Study</h3>
+                  <div class="card-sub">Citation-Grounded RAG</div>
                 </div>
               </div>
             </div>
@@ -218,22 +214,22 @@
                   <span class="donut-hole"></span>
                 </div>
                 <div>
-                  <div class="ring-title">94% NLI Verified</div>
-                  <div class="ring-sub">High Consistency</div>
+                  <div class="ring-title">Strict Abstention</div>
+                  <div class="ring-sub">No Hallucinations</div>
                 </div>
               </div>
 
-              <button type="button" class="conflict-callout" id="homeConflictInspectBtn">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+              <button type="button" class="conflict-callout" data-jump-tab="flashcards">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
                 <span>
-                  <strong>2 Conflicts Detected</strong>
-                  <small>Inspect →</small>
+                  <strong>AI Flashcards</strong>
+                  <small>Open →</small>
                 </span>
               </button>
             </div>
 
             <p class="verify-note">
-              Found claim contradictions regarding retrieval latency and context-length recall between indexed papers.
+              Generate interactive flip cards, practice MCQs, and exact keyword matches strictly from your uploaded PDFs.
             </p>
           </div>
 
@@ -277,7 +273,7 @@
             </div>
           </div>
 
-          <!-- Column 2, Row 2: AI Research Gaps -->
+          <!-- Column 2, Row 2: Quick Tools -->
           <div class="bento-card bento-gaps" id="homeGapsCard">
             <div class="card-head">
               <div class="card-title-row">
@@ -285,11 +281,11 @@
                   <svg width="23" height="23" viewBox="0 0 24 24" fill="currentColor"><path d="M9 21c0 .55.45 1 1 1h4c.55 0 1-.45 1-1v-1H9v1zm3-19C8.14 2 5 5.14 5 9c0 2.38 1.19 4.47 3 5.74V17c0 .55.45 1 1 1h6c.55 0 1-.45 1-1v-2.26c1.81-1.27 3-3.36 3-5.74 0-3.86-3.14-7-7-7z"/></svg>
                 </span>
                 <div>
-                  <h3>AI Research Gaps</h3>
-                  <div class="card-sub">Suggested Research Gaps • 3 Identified</div>
+                  <h3>Key Highlights</h3>
+                  <div class="card-sub">Extracted Insights</div>
                 </div>
               </div>
-              <button type="button" class="link-btn" data-jump-tab="graph">Graph →</button>
+              <button type="button" class="link-btn" data-jump-tab="search">Search →</button>
             </div>
             <ul class="gap-list" id="homeGapList"></ul>
           </div>
@@ -420,130 +416,70 @@
                 <span class="viewer-meta" id="viewerMetaText">Click any citation card</span>
               </div>
               <div class="viewer-highlight-box" id="viewerSnippet">
-                Click on a citation card in any Q&A answer to inspect its matched passage and page reference right here. (Full interactive PDF.js page rendering & bounding-box highlight connects in Phase 2.)
+                Click on a citation card in any Q&A answer to inspect its matched passage and page reference right here.
               </div>
             </div>
           </aside>
         </div>
       </section>
 
-      <!-- ================= TAB 3: COMPARISON MATRIX ================= -->
-      <section class="tab-panel" id="tab-matrix">
+      <!-- ================= TAB 3: FLASHCARDS ================= -->
+      <section class="tab-panel" id="tab-flashcards">
         <div class="bento-card">
           <div class="panel-header">
             <div>
-              <h2>Smart Research Comparison Matrix</h2>
-              <p class="panel-sub">Automatic paper comparison across Methodology, Dataset, Model, Results & Limitations</p>
+              <h2>AI Flashcards</h2>
+              <p class="panel-sub">Click any card to flip between the key term and its definition from your PDFs</p>
             </div>
             <div class="panel-header-actions">
-              <button type="button" class="btn-soft" id="exportMatrixCsvBtn">Export CSV</button>
-            </div>
-          </div>
-          <div class="preview-note" id="matrixBanner">
-            Showing sample academic preview for 3 benchmark papers. Live LLM matrix extraction connects in Phase 4.
-          </div>
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Paper</th>
-                  <th>Methodology</th>
-                  <th>Dataset</th>
-                  <th>Model</th>
-                  <th>Key Results</th>
-                  <th>Limitations</th>
-                </tr>
-              </thead>
-              <tbody id="matrixTableBody"></tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- ================= TAB 4: CONFLICT DETECTION ================= -->
-      <section class="tab-panel" id="tab-conflicts">
-        <div class="bento-card">
-          <div class="panel-header">
-            <div>
-              <h2>Cross-Paper Conflict Detection</h2>
-              <p class="panel-sub">Identify contradicting claims & differing experimental outcomes across papers</p>
-            </div>
-            <div class="panel-header-actions">
-              <span class="soft-pill rose" id="conflictCountBadge">2 conflicts</span>
-              <select id="conflictFilterSelect" class="select-input">
-                <option value="all">All Severities</option>
-                <option value="high">High Conflict</option>
-                <option value="partial">Partial Conflict</option>
+              <select id="flashDocSelect" class="select-input" aria-label="Select PDF for flashcards">
+                <option value="all">All Uploaded PDFs</option>
               </select>
+              <select id="flashCount" class="select-input">
+                <option value="6" selected>6 Cards</option>
+                <option value="10">10 Cards</option>
+              </select>
+              <button type="button" class="btn-primary-sm" id="generateFlashBtn">Generate Flashcards</button>
             </div>
           </div>
-          <div class="conflict-grid" id="conflictsList"></div>
+          <div id="flashcardGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin-top:16px;"></div>
         </div>
       </section>
 
-      <!-- ================= TAB 5: EVIDENCE GRAPH & GAPS ================= -->
-      <section class="tab-panel" id="tab-graph">
-        <div class="graph-layout">
-          <div class="bento-card graph-canvas-card">
-            <div class="panel-header compact">
-              <div>
-                <h2>Research Evidence Graph</h2>
-                <p class="panel-sub">Click any node to inspect papers, methods, datasets & claim relationships</p>
-              </div>
-              <div class="graph-filters" id="graphFilterBtns">
-                <button type="button" class="g-filter active" data-type="all">All</button>
-                <button type="button" class="g-filter" data-type="paper">Papers</button>
-                <button type="button" class="g-filter" data-type="method">Methods</button>
-                <button type="button" class="g-filter" data-type="dataset">Datasets</button>
-                <button type="button" class="g-filter" data-type="claim">Claims</button>
-              </div>
-            </div>
-            <div class="graph-stage">
-              <svg id="graphSvg" viewBox="0 0 760 400" class="graph-svg" aria-label="Interactive Research Evidence Graph"></svg>
-              <div class="graph-legend">
-                <span><i style="background:#5b5bf0"></i>Paper</span>
-                <span><i style="background:#0d9488"></i>Method</span>
-                <span><i style="background:#d97706"></i>Dataset</span>
-                <span><i style="background:#10b981"></i>Supports</span>
-                <span><i style="background:#ef4444"></i>Contradicts</span>
-              </div>
+      <!-- ================= TAB 4: EXACT KEYWORD SEARCH ================= -->
+      <section class="tab-panel" id="tab-search">
+        <div class="bento-card">
+          <div class="panel-header">
+            <div>
+              <h2>Document Search</h2>
+              <p class="panel-sub">Find exact keywords, formulas, or terms across all uploaded PDFs with page numbers</p>
             </div>
           </div>
-
-          <aside class="graph-side">
-            <div class="bento-card">
-              <div class="card-head compact">
-                <h3 id="nodeInspectorTitle">Select a Node</h3>
-                <span class="soft-pill" id="nodeInspectorType">Graph</span>
-              </div>
-              <p class="panel-sub" id="nodeInspectorMeta">Click any circle in the graph to inspect metadata and supporting/contradicting links.</p>
-              <ul class="inspector-links" id="nodeInspectorLinks"></ul>
-            </div>
-
-            <div class="bento-card">
-              <div class="card-head compact">
-                <h3>AI Research Gap Finder</h3>
-              </div>
-              <ul class="gap-list" id="graphGapList"></ul>
-            </div>
-          </aside>
+          <form id="docSearchForm" style="display:flex;gap:10px;flex-wrap:wrap;margin:14px 0;">
+            <select id="searchDocSelect" class="select-input" aria-label="Filter search by PDF">
+              <option value="all">All Uploaded PDFs</option>
+            </select>
+            <input type="text" id="docSearchInput" class="select-input" style="flex:1;min-width:220px;" placeholder="Enter exact keyword or phrase..." />
+            <button type="submit" class="btn-primary-sm" id="docSearchBtn">Search</button>
+          </form>
+          <div id="docSearchResults" style="display:flex;flex-direction:column;gap:10px;"></div>
         </div>
       </section>
 
-      <!-- ================= TAB 6: ANALYTICS DASHBOARD ================= -->
+      <!-- ================= TAB 5: ANALYTICS DASHBOARD ================= -->
       <section class="tab-panel" id="tab-analytics">
         <div class="kpi-row">
-          <div class="bento-card kpi-card"><span>Indexed Papers</span><strong id="kpiDocs">3</strong></div>
-          <div class="bento-card kpi-card"><span>Total Words</span><strong id="kpiWords">18,420</strong></div>
-          <div class="bento-card kpi-card"><span>Total Chunks</span><strong id="kpiChunks">86</strong></div>
-          <div class="bento-card kpi-card"><span>Avg Grade Level (FK)</span><strong id="kpiReadability">12.4</strong></div>
+          <div class="bento-card kpi-card"><span>Indexed Papers</span><strong id="kpiDocs">0</strong></div>
+          <div class="bento-card kpi-card"><span>Total Words</span><strong id="kpiWords">0</strong></div>
+          <div class="bento-card kpi-card"><span>Total Chunks</span><strong id="kpiChunks">0</strong></div>
+          <div class="bento-card kpi-card"><span>Avg Grade Level (FK)</span><strong id="kpiReadability">0.0</strong></div>
         </div>
 
         <div class="bento-card">
           <div class="panel-header">
             <div>
               <h2>Executive Summary & Analytics Controls</h2>
-              <p class="panel-sub">Sample corpus visualizations (live scikit-learn TF-IDF / K-Means backend connects in Phase 3)</p>
+              <p class="panel-sub">Live document readability, summary, and corpus statistics</p>
             </div>
             <div class="panel-header-actions">
               <select id="summaryDocSelect" class="select-input"></select>
@@ -595,7 +531,7 @@
         </div>
       </section>
 
-      <!-- ================= TAB 7: PERFORMANCE EVALUATION ================= -->
+      <!-- ================= TAB 6: PERFORMANCE EVALUATION ================= -->
       <section class="tab-panel" id="tab-eval">
         <div class="kpi-row">
           <div class="bento-card kpi-card"><span>Live Avg Latency</span><strong id="evalLatency">1.4s</strong></div>
@@ -630,7 +566,7 @@
         </div>
       </section>
 
-      <!-- ================= TAB 8: AUTO QUIZ GENERATOR ================= -->
+      <!-- ================= TAB 7: AUTO QUIZ GENERATOR ================= -->
       <section class="tab-panel" id="tab-quiz">
         <div class="bento-card">
           <div class="panel-header">

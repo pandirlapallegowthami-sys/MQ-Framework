@@ -247,6 +247,16 @@ class QuizRequest(BaseModel):
     doc_name: Optional[str] = None
 
 
+class FlashcardRequest(BaseModel):
+    count: int = 6
+    doc_name: Optional[str] = None
+
+
+class SearchRequest(BaseModel):
+    query: str
+    doc_name: Optional[str] = None
+
+
 class ExportNotesRequest(BaseModel):
     history: Optional[list[dict]] = None
     include_quiz: bool = False
@@ -636,6 +646,109 @@ def generate_quiz(
     }
 
 
+@app.post("/flashcards")
+def generate_flashcards(
+    req: FlashcardRequest,
+    authorization: Optional[str] = Header(default=None),
+):
+    user_id = get_current_user_id(authorization)
+    _, u_chunks, _ = load_user_state(user_id)
+
+    if not u_chunks:
+        raise HTTPException(
+            status_code=400,
+            detail="No documents uploaded yet. Upload a PDF first.",
+        )
+
+    target_chunks = u_chunks
+    if req.doc_name and req.doc_name != "all":
+        target_chunks = [c for c in u_chunks if c.get("doc") == req.doc_name]
+        if not target_chunks:
+            raise HTTPException(
+                status_code=400,
+                detail=f"No indexed text found for '{req.doc_name}'.",
+            )
+
+    cards = []
+    seen_terms = set()
+    shuffled_chunks = list(target_chunks)
+    random.shuffle(shuffled_chunks)
+    target_count = max(1, min(int(req.count), 12))
+
+    for c in shuffled_chunks:
+        doc_name = c.get("doc", "Document")
+        page = c.get("page", 1)
+        for sent in re.split(r"(?<=[.!?])\s+", c.get("text", "")):
+            sent = sent.strip()
+            if not (10 <= len(sent.split()) <= 35):
+                continue
+            words = [
+                w for w in re.findall(r"\b[A-Za-z]{6,}\b", sent)
+                if w.lower() not in STOPWORDS
+            ]
+            if not words:
+                continue
+            term = max(words, key=len)
+            if term.lower() in seen_terms:
+                continue
+            seen_terms.add(term.lower())
+            cards.append({
+                "front": term,
+                "back": sent,
+                "doc": doc_name,
+                "page": page,
+            })
+            if len(cards) >= target_count:
+                break
+        if len(cards) >= target_count:
+            break
+
+    return {"count": len(cards), "cards": cards}
+
+
+@app.post("/search")
+def search_documents(
+    req: SearchRequest,
+    authorization: Optional[str] = Header(default=None),
+):
+    user_id = get_current_user_id(authorization)
+    _, u_chunks, _ = load_user_state(user_id)
+
+    q = req.query.strip()
+    if not q:
+        raise HTTPException(status_code=400, detail="Search keyword cannot be empty.")
+    if not u_chunks:
+        return {"query": q, "count": 0, "results": []}
+
+    target_chunks = u_chunks
+    if req.doc_name and req.doc_name != "all":
+        target_chunks = [c for c in u_chunks if c.get("doc") == req.doc_name]
+
+    pattern = re.compile(re.escape(q), re.IGNORECASE)
+    results = []
+    for c in target_chunks:
+        text = c.get("text", "")
+        match = pattern.search(text)
+        if not match:
+            continue
+        start = max(0, match.start() - 90)
+        end = min(len(text), match.end() + 140)
+        snippet = text[start:end].strip()
+        if start > 0:
+            snippet = "..." + snippet
+        if end < len(text):
+            snippet = snippet + "..."
+        results.append({
+            "doc": c.get("doc", "Document"),
+            "page": c.get("page", 1),
+            "snippet": snippet,
+        })
+        if len(results) >= 20:
+            break
+
+    return {"query": q, "count": len(results), "results": results}
+
+
 def compute_readability(text: str):
     words = re.findall(r"[A-Za-z0-9]+", text)
     sentences = [s.strip() for s in re.split(r"[.!?]+", text) if s.strip()]
@@ -715,21 +828,6 @@ def analyze_documents(authorization: Optional[str] = Header(default=None)):
         "sentiment": {"positive": pos_hits, "neutral": neu_hits, "critical": neg_hits},
         "stats": stats,
     }
-
-
-@app.get("/matrix")
-def get_comparison_matrix():
-    return {"rows": []}
-
-
-@app.get("/conflicts")
-def get_conflicts():
-    return {"count": 0, "conflicts": []}
-
-
-@app.get("/graph")
-def get_evidence_graph():
-    return {"nodes": [], "edges": []}
 
 
 @app.post("/summarize")
